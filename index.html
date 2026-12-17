@@ -342,11 +342,12 @@
  *    - status 컬럼이 'LIVE' 또는 빈칸인 행만 자동 노출 (DRAFT/ARCHIVE 숨김)
  * ===================================================================== */
 const AUTO_FEEDS = {
-  scheduleCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=0&single=true&output=csv',   // 탭: 01_Schedule     (date, title, series, owner, status)
-  reviewsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=2007388219&single=true&output=csv',    // 탭: 02_Review_Alert (date, title, summary, action_point, tags, status)
-  insightsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=532222646&single=true&output=csv',   // 탭: 03_AI_News      (date, title, summary, action_point, tags, status)
-  glossaryCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=356044950&single=true&output=csv'    // 탭: 04_Compliance_Log (term, en, cat, ng, ok, tip, status)
+  scheduleCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=0&single=true&output=csv',   // 탭: 01_Schedule
+  reviewsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=2007388219&single=true&output=csv',    // 탭: 02_Review_Alert
+  insightsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=532222646&single=true&output=csv',   // 탭: 03_AI_News
+  glossaryCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=356044950&single=true&output=csv'    // 탭: 04_Compliance_Log
 };
+
 
 const FEED_STATUS = {
   schedule: 'sample', reviews: 'sample', insights: 'sample', glossary: 'sample', lastSync: null
