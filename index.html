@@ -304,4 +304,1190 @@
 
 <!-- 메인 앱 -->
 <div id="app">
-  <header class="
+  <header class="topbar">
+    <div class="page-title">
+      <span class="brand-pills-mini"><i style="background:#005A8A"></i><i style="background:#2EA1A2"></i></span>
+      <span id="topbar-title">대시보드</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="icon-btn" title="통합 검색" onclick="openSearchModal()">🔍</button>
+      <button class="icon-btn" title="자동 업데이트 현황" onclick="openAlertModal()">
+        🔔<span class="badge-num" id="alert-badge">2</span>
+      </button>
+    </div>
+  </header>
+  <main id="view-root"></main>
+</div>
+
+<button class="fab-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="맨 위로">↑</button>
+
+<nav class="dock" id="dock">
+  <button data-page="home" class="active" onclick="go('home')"><span>🏠</span><span>대시보드</span></button>
+  <button data-page="assets" onclick="go('assets')"><span>🎨</span><span>에셋·디자인</span></button>
+  <button data-page="fonts" onclick="go('fonts')"><span>Tt</span><span>폰트</span></button>
+  <button data-page="refs" onclick="go('refs')"><span>🔖</span><span>레퍼런스</span></button>
+  <button data-page="workflow" onclick="go('workflow')"><span>🔀</span><span>작업 흐름</span></button>
+  <button data-page="glossary" onclick="go('glossary')"><span>📖</span><span>심의·용어</span></button>
+  <button data-page="ai" onclick="go('ai')"><span>✨</span><span>AI 활용</span></button>
+</nav>
+
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box" id="modal-body"></div>
+</div>
+<div class="toast" id="toast">완료되었어요!</div>
+
+<script>
+/* =====================================================================
+ * 0. 자동 업데이트 설정 (Google Sheets 웹에 게시 > CSV URL 입력)
+ *    - status 컬럼이 'LIVE' 또는 빈칸인 행만 자동 노출 (DRAFT/ARCHIVE 숨김)
+ * ===================================================================== */
+const AUTO_FEEDS = {
+  scheduleCsvUrl: '',   // 탭: 01_Schedule     (date, title, series, owner, status)
+  reviewsCsvUrl: '',    // 탭: 02_Review_Alert (date, title, summary, action_point, tags, status)
+  insightsCsvUrl: '',   // 탭: 03_AI_News      (date, title, summary, action_point, tags, status)
+  glossaryCsvUrl: ''    // 탭: 04_Compliance_Log (term, en, cat, ng, ok, tip, status)
+};
+
+const FEED_STATUS = {
+  schedule: 'sample', reviews: 'sample', insights: 'sample', glossary: 'sample', lastSync: null
+};
+
+/* ================= 1. 앱 상태 ================= */
+const TEMP_PIN = '0000';
+const STATE = {
+  page: 'home', homeView: 'grid',
+  // Assets & Design Studio
+  assetTab: 'icons', iconCat: 'all', iconStyle: 'line', iconQ: '',
+  strokeW: 1.75, iconSize: 32, iconColor: '#005A8A', assetDensity: 'large',
+  // Lower-Third Studio
+  ltHospital: 'anyang', ltSub: '물어보샘 | 정형외과', ltName: '홍길동 과장', ltRole: '안양샘병원 정형외과 전문의',
+  // AI Badge Studio
+  aiBadgeText: 'AI로 생성된 연출 이미지입니다', aiBadgeTheme: 'dark',
+  // Fonts
+  fontTab: 'all', fontQ: '', fontText: '팔꿈치 보조기, 아픈 곳에 차면 틀립니다! 0123 Ag',
+  fontSize: 24, fontWeight: 600, fontBg: 'bg-anyang', fontPreviewOpen: true,
+  fontFavs: JSON.parse(localStorage.getItem('sam_font_favs') || '[]'), fontCompare: [],
+  // Refs / Workflow / Glossary / AI
+  refTab: 'all', wfTab: 'process', wfProcId: 'p_shorts',
+  doneSteps: JSON.parse(localStorage.getItem('sam_done_steps') || '{}'),
+  doneChecks: JSON.parse(localStorage.getItem('sam_done_checks') || '{}'),
+  glossTab: 'all', glossQ: '', glossSort: 'cat',
+  glossFavs: JSON.parse(localStorage.getItem('sam_gloss_favs') || '[]'),
+  aiTab: 'all', aiQ: ''
+};
+
+function unlock() {
+  if (document.getElementById('pin-input').value.trim() === TEMP_PIN) {
+    sessionStorage.setItem('sam_v3_auth', '1');
+    document.getElementById('pin-gate').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    render(); loadAutoFeeds();
+  } else {
+    document.getElementById('pin-err').textContent = 'PIN이 일치하지 않습니다.';
+  }
+}
+document.getElementById('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+if (sessionStorage.getItem('sam_v3_auth') === '1') {
+  document.getElementById('pin-gate').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  setTimeout(() => { render(); loadAutoFeeds(); }, 0);
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.remove('show'), 1900);
+}
+function copyText(text, label = '복사되었어요!') {
+  navigator.clipboard.writeText(text).then(() => toast(label));
+}
+function go(page, subTab) {
+  STATE.page = page;
+  if (page === 'assets' && subTab) STATE.assetTab = subTab;
+  if (page === 'workflow' && subTab) STATE.wfTab = subTab;
+  document.querySelectorAll('#dock button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+  const titles = {
+    home: '대시보드', assets: '에셋 · 디자인 스튜디오', fonts: '자막 · 브랜드 폰트',
+    refs: '레퍼런스 · 자동 인사이트', workflow: '작업 흐름 · 심의 체크',
+    glossary: '의료심의 · 저작권 사전', ai: 'AI · GEO 플레이북'
+  };
+  document.getElementById('topbar-title').textContent = titles[page];
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  render();
+}
+
+/* ================= 2. 마스터 데이터 ================= */
+// 40종 자체 벡터 아이콘 (심혈관 2 · 소화기내시경 2 포함)
+const ICONS_DATA = [
+  // 의료·진료 (16)
+  { cat: 'medical', name: '심혈관·심전도', key: 'cardio-ecg', tags: '심혈관 심장내과 부정맥 협심증 심전도', path: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M5 12h3l2-5 3 10 2-5h4"/>' },
+  { cat: 'medical', name: '심혈관·혈관', key: 'blood-vessel', tags: '심혈관 혈관 스텐트 동맥경화 순환기', path: '<path d="M4 5c4 0 6 3 6 7s2 7 6 7h4"/><path d="M4 11c2 0 3 1 3 3s1 5 5 5"/><path d="M10 9c2-2 4-4 10-4"/><circle cx="13" cy="13" r="1.5"/>' },
+  { cat: 'medical', name: '소화기·위장', key: 'stomach', tags: '소화기내과 위염 역류성식도염 위장 소화', path: '<path d="M12 3v3c4.5 0 7.5 3 7.5 7 0 4.2-3.2 7-7.5 7-2.2 0-3.8-.7-5-2-.6.8-1 1.8-1 3"/><path d="M9 3v5c0 2.5 2 3.5 2 5 0 1.2-1.2 2-2.5 2-2.5 0-4.5 1.8-4.5 6"/>' },
+  { cat: 'medical', name: '소화기내시경', key: 'endoscope', tags: '소화기내시경 위내시경 대장내시경 용종 검진', path: '<rect x="3" y="3" width="5" height="7" rx="1.5"/><circle cx="5.5" cy="6.5" r="1"/><path d="M5.5 10v5a5 5 0 0 0 10 0v-5a2.5 2.5 0 0 1 2.5-2.5"/><circle cx="19.5" cy="7.5" r="1.8"/><path d="M21 4.5 22.5 3M22 7.5h1.5M21 10.5 22.5 12"/>' },
+  { cat: 'medical', name: '병원 십자', key: 'hospital', tags: '병원 건물 의료', path: '<path d="M12 6v4m-2-2h4"/><path d="M4 21V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15"/><path d="M2 21h20"/><path d="M9 21v-5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v5"/>' },
+  { cat: 'medical', name: '청진기', key: 'stethoscope', tags: '의사 진료 진찰', path: '<path d="M4 3v5a4 4 0 0 0 8 0V3"/><path d="M8 12v3a5 5 0 0 0 10 0v-2"/><circle cx="18" cy="11" r="2"/><path d="M3 3h2m6 0h2"/>' },
+  { cat: 'medical', name: '주사기', key: 'syringe', tags: '예방접종 시술 주사 PRP', path: '<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>' },
+  { cat: 'medical', name: '알약·복약', key: 'pill', tags: '처방 약물 복용', path: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>' },
+  { cat: 'medical', name: '심장·맥박', key: 'heart-pulse', tags: '심혈관 순환기 건강', path: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.2 12H9l1-2 2 5 2-6 1.5 3H21"/>' },
+  { cat: 'medical', name: '진료 차트', key: 'clipboard-med', tags: '검진 기록 문진표 물어보샘', path: '<rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 2h6v4H9z"/><path d="M12 11v6m-3-3h6"/>' },
+  { cat: 'medical', name: '뼈·정형외과', key: 'bone', tags: '관절 팔꿈치 어깨 무릎 정형외과', path: '<path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>' },
+  { cat: 'medical', name: '통증 포인트', key: 'pain-point', tags: '염증 통증 자극 부위', path: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.9 4.9l2.8 2.8m8.6 8.6 2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/>' },
+  { cat: 'medical', name: '체온계', key: 'thermometer', tags: '발열 독감 감기 체온', path: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/><circle cx="12" cy="17" r="1"/>' },
+  { cat: 'medical', name: '응급·구급', key: 'ambulance', tags: '응급실 구급차 119', path: '<path d="M10 10H6m2-2v4"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M14 8h4l3 4v5a1 1 0 0 1-1 1h-1"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M9 18h6"/>' },
+  { cat: 'medical', name: '검사·현미경', key: 'microscope', tags: '병리 혈액 정밀검사 암', path: '<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>' },
+  { cat: 'medical', name: '의료 안전', key: 'med-shield', tags: '예방 면역 안심 심의', path: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v6m-3-3h6"/>' },
+  // 건강·생활 (8)
+  { cat: 'wellness', name: '척추·바른자세', key: 'spine', tags: '허리 목 디스크 자세', path: '<circle cx="12" cy="4" r="2"/><path d="M9 9h6m-5 4h4m-5 4h6m-4 4h2"/><path d="M12 6v15"/>' },
+  { cat: 'wellness', name: '찜질·수분', key: 'droplet', tags: '온찜질 냉찜질 물 수분', path: '<path d="M12 2.7 5.6 9.1a8 8 0 1 0 12.8 0Z"/><path d="M9.5 14.5a3 3 0 0 0 3 3"/>' },
+  { cat: 'wellness', name: '스트레칭·운동', key: 'activity', tags: '재활 운동 체조', path: '<circle cx="12" cy="4" r="2"/><path d="m7 9 5 2 5-2"/><path d="M12 11v5"/><path d="m9 21 3-5 3 5"/>' },
+  { cat: 'wellness', name: '수면·회복', key: 'sleep', tags: '휴식 잠 불면증', path: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M18 4h3l-3 3h3"/>' },
+  { cat: 'wellness', name: '건강 식단', key: 'nutrition', tags: '영양 음식 당뇨 식이', path: '<path d="M12 20.9c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.2A4.9 4.9 0 0 0 17 5c-2.2 0-3.2 1.4-5 1.4S9.2 5 7 5a4.9 4.9 0 0 0-5 4.8C2 14 5 22 8 22c1.25 0 2.5-1.1 4-1.1Z"/><path d="M12 5c0-2 1.5-3 3-3"/>' },
+  { cat: 'wellness', name: '감염예방·청결', key: 'hygiene', tags: '손씻기 위생 소독', path: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>' },
+  { cat: 'wellness', name: '눈·시력', key: 'eye', tags: '안과 백내장 건조증', path: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' },
+  { cat: 'wellness', name: '호흡·폐', key: 'lungs', tags: '호흡기 천식 폐렴 미세먼지', path: '<path d="M12 3v9"/><path d="M12 9 8 11c-3 1.5-5 4.5-5 7.5A2.5 2.5 0 0 0 5.5 21H9a2 2 0 0 0 2-2v-7"/><path d="m12 9 4 2c3 1.5 5 4.5 5 7.5a2.5 2.5 0 0 1-2.5 2.5H15a2 2 0 0 1-2-2v-7"/>' },
+  // 영상·유튜브·자막 (10)
+  { cat: 'video', name: '재생·영상', key: 'play', tags: '유튜브 플레이 썸네일', path: '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>' },
+  { cat: 'video', name: '구독·알림', key: 'bell', tags: '유튜브 알림설정 종', path: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>' },
+  { cat: 'video', name: '추천·좋아요', key: 'thumb-up', tags: '좋아요 엄지 긍정', path: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>' },
+  { cat: 'video', name: '인터뷰 마이크', key: 'mic', tags: '워크토크 오디오 인터뷰', path: '<rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/>' },
+  { cat: 'video', name: '촬영 카메라', key: 'video-cam', tags: '영상 촬영 스튜디오', path: '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>' },
+  { cat: 'video', name: 'LIVE 방송', key: 'live', tags: '닥터샘톡톡 생방송 라이브', path: '<circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>' },
+  { cat: 'video', name: '주의·경고', key: 'alert-tri', tags: '위험 주의사항 오해', path: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>' },
+  { cat: 'video', name: '올바른 방법 O', key: 'check-circle', tags: '정답 체크 권장', path: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>' },
+  { cat: 'video', name: '잘못된 습관 X', key: 'x-circle', tags: '금지 틀림 오답', path: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>' },
+  { cat: 'video', name: '핵심 팁·꿀팁', key: 'tip-bulb', tags: '포인트 아이디어 비결', path: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>' },
+  // 병원 안내·심의 (6)
+  { cat: 'guide', name: '진료예약', key: 'calendar', tags: '일정 예약 달력', path: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
+  { cat: 'guide', name: '진료시간', key: 'clock', tags: '운영시간 토요일 외래', path: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
+  { cat: 'guide', name: '오시는 길', key: 'map-pin', tags: '위치 지도 안양 군포', path: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>' },
+  { cat: 'guide', name: '전화상담', key: 'phone', tags: '대표번호 콜센터 문의', path: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/>' },
+  { cat: 'guide', name: '주차안내', key: 'parking', tags: '주차장 차량 방문', path: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>' },
+  { cat: 'guide', name: 'AI 연출 표기', key: 'ai-sparkle', tags: 'AI기본법 생성형 워터마크', path: '<path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/>' }
+];
+
+const ICON_COLORS = [
+  ['#005A8A', '안양샘'], ['#2EA1A2', '지샘'], ['#0F2942', '더샘 네이비'], ['#00A8E8', '더샘 시안'],
+  ['#f3f4f6', '화이트'], ['#FACC15', '강조'], ['#EF4444', '경고'], ['#22C55E', '정답']
+];
+
+const BRAND_SYSTEMS = [
+  {
+    name: '안양샘병원 (Anyang Sam)', code: '#005A8A', rgb: 'RGB(0, 90, 138)', desc: '신뢰·전문의료·대표 브랜드 컬러',
+    ramp: [
+      { step: '100', hex: '#E6F2F8', dark: true }, { step: '300', hex: '#66A3C4', dark: true },
+      { step: 'MAIN', hex: '#005A8A', dark: false }, { step: '700', hex: '#004266', dark: false },
+      { step: '900', hex: '#002B42', dark: false }
+    ]
+  },
+  {
+    name: '지샘병원 (G-Sam)', code: '#2EA1A2', rgb: 'RGB(46, 161, 162)', desc: '통합암치료·치유·회복 브랜드 컬러',
+    ramp: [
+      { step: '100', hex: '#E8F7F7', dark: true }, { step: '300', hex: '#7AC7C8', dark: true },
+      { step: 'MAIN', hex: '#2EA1A2', dark: false }, { step: '700', hex: '#217879', dark: false },
+      { step: '900', hex: '#154E4F', dark: false }
+    ]
+  },
+  {
+    name: '더샘병원 2027 시안 (The Sam)', code: '#0F2942', rgb: 'RGB(15, 41, 66) / #00A8E8', desc: '2027.11 개원·신규 유튜브 채널 리브랜딩 톤',
+    ramp: [
+      { step: '100', hex: '#E0F4FD', dark: true }, { step: 'ACCENT', hex: '#00A8E8', dark: false },
+      { step: 'MAIN', hex: '#0F2942', dark: false }, { step: '700', hex: '#091A2B', dark: false },
+      { step: 'POINT', hex: '#FACC15', dark: true }
+    ]
+  }
+];
+
+const DESIGN_SPECS = [
+  { name: '유튜브 쇼츠 / 릴스', size: '1080 × 1920 px (9:16)', safe: '상단 15% · 하단 20% · 우측 15% UI 비움', note: '60fps · -14 LUFS' },
+  { name: '유튜브 롱폼 / 썸네일', size: '1920×1080 / 1280×720', safe: '16:9→9:16 크롭 시 중앙 60% 피사체 유지', note: '우측 하단 타임스탬프 피하기' },
+  { name: '유튜브 채널 배너', size: '2560 × 1440 px', safe: '모바일·PC 공통 안전 영역 1546 × 423 px', note: '더샘병원 신규 채널 기준' },
+  { name: '커뮤니티 카드뉴스 (4장)', size: '1080 × 1080 px (1:1)', safe: '사방 72px 여백 · 본문 36~44pt 권장', note: '4장 고정댓글/번호 유도 제외' },
+  { name: '인스타 피드 (세로형)', size: '1080 × 1350 px (4:5)', safe: '상하단 90px 여백 · 핵심 헤드라인 상단 1/3', note: '모바일 화면 점유율 최대' }
+];
+
+const FOLDER_TREE_TXT = `YYYYMMDD_병원명_시리즈명_주제/
+├── 01_Project/       (Premiere .prproj, AfterEffects)
+├── 02_Footage/       (A_Cam_A7M4 / B_Cam_A7M4 / Pocket4)
+├── 03_Audio/         (DJI_Mic / BGM_Envato / SFX)
+├── 04_Graphics/      (Thumbnail_PSD / Icons_PNG / AI_Assets)
+├── 05_Subtitles/     (Vrew_SRT / Script_심의검토본)
+└── 06_Export/        (Final_MP4 / Shorts_9x16 / Review_Cut)`;
+
+const PRESETS_DATA = [
+  { title: '스튜디오 의료진 프로필 사진', cat: 'Sony A7M4 + 포맥스 E400', spec: '1/160s · f/5~5.6 · ISO 200~250 · 4300K · PP2', note: '인물 피부톤 안정화 표준값 · 촬영 후 바디/렌즈 분리해 건조함(40~50%) 보관' },
+  { title: '스튜디오 유튜브·물어보샘 영상', cat: 'Sony A7M4 2대 + 포르자 150B', spec: '4200K · 60fps (1/125s) · PP11 (S-Cinetone)', note: '멀티캠 화이트밸런스 통일 · 별도 LUT 없이 Rec.709 직행' },
+  { title: '현장 워크토크 숏폼 원맨 촬영', cat: 'DJI OSMO Pocket 4 + DJI MIC MINI', spec: '9:16 세로 또는 4K 크롭 세이프 · 48kHz 24bit 오디오', note: '상·하단 자막 안전 영역 확보 후 프레이밍' },
+  { title: '유튜브 커뮤니티 카드뉴스 4장 구성', cat: '1:1 (1080×1080px) · 미리캔버스 Pro / PS', spec: '1장(후킹) → 2장(핵심1) → 3장(핵심2) → 4장(실천·진료안내)', note: '4장 고정댓글 영상 유도 및 번호 선택 댓글 유도 문구 제외 원칙 준수' }
+];
+
+const HEALTH_CALENDAR = [
+  { m: '1~2월', t: '겨울 한파 · 독감 · 설 명절', d: '낙상 골절, 심혈관 한파 주의, 설 연휴 진료시간 안내' },
+  { m: '3~4월', t: '환절기 · 꽃가루 · 건강검진 시작', d: '알레르기 비염·천식, 봄철 위장 질환, 직장인 검진 독려' },
+  { m: '5~6월', t: '가정의 달 · 야외활동 급증', d: '어린이·부모님 검진, 테니스/골프 엘보, 자외선·안질환' },
+  { m: '7~8월', t: '폭염 · 휴가철 · 식중독', d: '온열질환, 여름철 장염·식중독, 냉방병, 휴가철 안전' },
+  { m: '9~10월', t: '추석 · 독감 예방접종 · 암 예방', d: '명절 증후군(손목·허리), 국가/독감 접종, 유방암·대장암 인식의 달' },
+  { m: '11~12월', t: '연말 검진 마감 · 심뇌혈관 · 개원', d: '연말 내시경·검진 예약 마감 안내, 뇌졸중·심근경색 주의 (2027.11 더샘병원 개원)' }
+];
+
+const FONTS_DATA = [
+  { id: 'pretendard', name: 'Pretendard', ko: '프리텐다드', cat: '고딕·자막', family: "'Pretendard', sans-serif", license: 'OFL (유튜브·인쇄·상업 무료)', weights: [100,200,300,400,500,600,700,800,900], use: '자막 본문 · 카드뉴스 본문 · 웹 UI 표준' },
+  { id: 'ibm', name: 'IBM Plex Sans KR', ko: 'IBM 플렉스 산스', cat: '고딕·자막', family: "'IBM Plex Sans KR', sans-serif", license: 'OFL (상업 무료)', weights: [400,500,700], use: '의료 정보 도표 · 신뢰감 있는 안내문' },
+  { id: 'notoserif', name: 'Noto Serif KR', ko: '본명조', cat: '명조·감성', family: "'Noto Serif KR', serif", license: 'OFL (상업 무료)', weights: [400,700], use: '병원 브랜드 필름 · 인터뷰 감성 인용구' },
+  { id: 'blackhan', name: 'Black Han Sans', ko: '검은고딕', cat: '타이틀·썸네일', family: "'Black Han Sans', sans-serif", license: 'OFL (상업 무료)', weights: [400], use: '유튜브 썸네일 · 쇼츠 초반 3초 후킹 헤드라인' }
+];
+
+let SCHEDULE_DATA = [
+  { date: '2027-01-08 (금)', title: '닥터샘톡톡 LIVE 방송', series: 'LIVE', owner: '홍보팀' },
+  { date: '2027-01-22 (금)', title: '닥터샘톡톡 LIVE 방송', series: 'LIVE', owner: '홍보팀' },
+  { date: '매주 월 08:30', title: '안양샘병원 부정 리뷰 모니터링', series: '자동 리포트', owner: 'Make/Sheets' },
+  { date: '매주 수 08:30', title: 'Premiere Pro · AI 미디어 인사이트', series: '자동 리포트', owner: 'Make/Sheets' }
+];
+
+let REFS_DATA = [
+  { type: 'insight', date: '매주 수 08:30 (샘플)', title: 'Premiere Pro AI 편집 · 숏폼 3초 후킹 트렌드', summary: '초반 3초 내 통증/오해 직격 문구 + 전문의 실사 + 상단 고정 배지 조합이 의료 정보 완시율을 높입니다.', bullets: ['하단 유튜브 UI 영역(20%) 비워두기', '다빈치·파이널컷 제외, Premiere Pro 전용 워크플로우 유지'], tags: ['#PremierePro', '#쇼츠트렌드', '#수요리포트'], grad: 'linear-gradient(135deg,#005A8A,#0F2942)' },
+  { type: 'review', date: '매주 월 08:30 (샘플)', title: '[안양샘병원] 주간 부정 리뷰 요약 & 대응 포인트', summary: '대기 시간·주차·접수 응대 관련 리뷰는 사실 확인 후 감정을 배제하고 개선 의지 중심의 1차 답변을 적용합니다.', bullets: ['환자 개인정보·진료 내역 댓글 언급 절대 금지', '반복 키워드는 원내 CS팀 공유 및 안내 문구 보강'], tags: ['#부정리뷰', '#평판관리', '#월요리포트'], grad: 'linear-gradient(135deg,#9f1239,#3b0764)' },
+  { type: 'recipe', date: '표준 레시피', title: '물어보샘 · 더샘병원 유튜브 스타일 레시피', summary: '안양샘(#005A8A)·지샘(#2EA1A2) 공식 컬러 기반 상단 배지 + 2줄 후킹 헤드라인 + 하단 2줄 이내 깔끔한 자막 구조.', bullets: ['상업 무료 폰트만 사용(저작권 클린)', 'AI 생성 시각자료 삽입 시 우측 상단 AI 연출 배지 고정'], tags: ['#물어보샘', '#스타일레시피', '#디자인가이드'], grad: 'linear-gradient(135deg,#2EA1A2,#005A8A)' }
+];
+
+const WORKFLOW_PROCESSES = [
+  {
+    id: 'p_shorts', title: '물어보샘 · 쇼츠 제작', desc: '기획부터 의료심의·업로드까지 6단계 표준 공정', duration: '총 5~7일',
+    goal: '촬영·편집(김예훤 사원 협업)·의료법 1차 사전 검수 누락을 원천 차단한다.',
+    steps: [
+      { title: '주제 선정 · 의료진 사전 질문지 전달', days: '1일', items: ['계절 질환·환자 다빈도 질문 기반 기획', '의료진 핵심 포인트 & 진행자 질문지 정리 전달'] },
+      { title: '스튜디오 세팅 · 촬영', days: '0.5일', items: ['4200K / 60fps / PP11 세팅 확인', '초상권·출연 동의 체크 및 오디오 레벨 모니터링'] },
+      { title: '1차 컷편집 · 자막·AI 시각자료 삽입', days: '2일', items: ['Premiere Pro 표준 폴더 트리 준수', 'AI 생성 컷 삽입 시 AI 연출 표기 배지 적용'] },
+      { title: '의료법 제56조·제57조 1차 사전 검수', days: '0.5일', items: ['과장·비교·보증·최상급 금지어 전수 점검', '의료진 감수(의학적 사실·단위·오타 확인)'] },
+      { title: '썸네일 · 유튜브 설명란·세이프존 점검', days: '0.5일', items: ['상업 무료 폰트 및 9:16 세이프존 확인', '의료광고 심의 대상 여부 최종 판단'] },
+      { title: '업로드 · 백업·성과 로그 기록', days: '0.5일', items: ['정기 발행 스케줄 반영', '원본 프로젝트 백업 및 조회수·반응 기준선 기록'] }
+    ]
+  },
+  {
+    id: 'p_live', title: '닥터샘톡톡 LIVE 방송', desc: '격주 목/금 유튜브 생방송 준비·송출·재가공 5단계', duration: 'D-7 ~ D+2',
+    goal: '라이브 중 음원 저작권 차단과 방송 사고를 막고, 1회 방송으로 쇼츠 3~5개를 회수한다.',
+    steps: [
+      { title: 'D-7 주제 확정 · 사전 공지·질문 수급', days: 'D-7', items: ['유튜브 커뮤니티·원내 배너 사전 공지', '실시간 Q&A 대비 예상 질문 5~8개 확보'] },
+      { title: 'D-3 음원·자료 저작권 & 의료심의 사전 체크', days: 'D-3', items: ['연주곡/BGM 퍼블릭 도메인·라이선스 확인(저작권 보호곡 송출 금지)', '슬라이드 내 과장 표현·환자 개인정보 제거'] },
+      { title: 'D-0 리허설 · 오디오·네트워크 점검', days: '방송 1시간 전', items: ['멀티캠 화이트밸런스(4200K), 마이크 레벨(-14 LUFS), 자막 바 확인', '비공개 테스트 스트리밍으로 지연·음성 싱크 검증'] },
+      { title: '본방송 송출 · 실시간 댓글 모니터링', days: '40~60분', items: ['부적절/개인 진료 상담 댓글 안내 및 핵심 타임스탬프 실시간 메모'] },
+      { title: 'D+2 핵심 1분 쇼츠 컷 추출', days: 'D+2', items: ['실시간 질문 중 반응 좋았던 구간 3~5개 쇼츠 재가공'] }
+    ]
+  },
+  {
+    id: 'p_worktalk', title: '워크토크 (원맨 현장 촬영)', desc: 'Osmo Pocket 4 + DJI Mic Mini 기동 인터뷰 4단계', duration: '총 2~3일',
+    goal: '최소 장비로 직원·의료진의 자연스러운 현장감을 빠르게 담고 초상권 리스크를 없앤다.',
+    steps: [
+      { title: '섭외 · 3문항 핵심 질문 확정', days: '0.5일', items: ['30~60초 분량에 맞춘 3개 짧은 질문 공유(대본 암기 불필요 안내)'] },
+      { title: '현장 촬영 (초상권·배경 개인정보 확인)', days: '0.5일', items: ['Osmo Pocket 4 + DJI Mic Mini 오디오 체크', '배경에 환자 얼굴·차트·모니터 개인정보 노출 여부 확인'] },
+      { title: '속도감 있는 컷편집 · 자막', days: '1일', items: ['초반 3초 후킹 배치, 9:16 세이프존 맞춤 자막 적용'] },
+      { title: '출연자 최종 확인 · 업로드', days: '0.5일', items: ['출연 직원 확인 및 의료법 금지어 최종 체크 후 발행'] }
+    ]
+  },
+  {
+    id: 'p_cardnews', title: '커뮤니티 카드뉴스 4장', desc: '유튜브 커뮤니티·SNS 건강정보 4장 표준 공정', duration: '총 1~2일',
+    goal: '디자이너 부재 시에도 1:1 표준 템플릿과 공식 컬러(#005A8A/#2EA1A2)로 균일한 퀄리티를 유지한다.',
+    steps: [
+      { title: '4장 구성 카피 작성', days: '0.5일', items: ['1장(공감/후킹) → 2장(원인/오해) → 3장(관리법) → 4장(실천·진료 안내)', '※ 4장 고정댓글 영상 유도 및 번호 선택 댓글 유도 문구 제외 원칙'] },
+      { title: '미리캔버스 Pro / PS 디자인 적용', days: '0.5일', items: ['1080×1080px, 공식 컬러 램프 + 본 허브 자체 아이콘(PNG) 활용'] },
+      { title: '의료법 1차 검수 · 오타 확인', days: '0.2일', items: ['단정적 치료 효과 문구 완화 및 AI 이미지 사용 시 AI 표기 배지 삽입'] },
+      { title: '예약 게시 · 아카이브', days: '0.2일', items: ['유튜브 커뮤니티·인스타/블로그 동시 최적화 발행'] }
+    ]
+  },
+  {
+    id: 'p_thesam', title: '더샘병원 (2027.11) 리브랜딩 · 런칭', desc: '안양샘 → 더샘병원 디지털 전환 및 신규 채널 마일스톤', duration: '2026~2027.11',
+    goal: '개원 시점에 맞춰 CI·유튜브 채널·GEO 검색/예약 체계를 한 번에 안착시킨다.',
+    steps: [
+      { title: 'CI·컬러·타이포 가이드 최종 확정', days: 'Step 1', items: ['더샘병원 공식 컬러 확정 시 본 허브 CSS 변수 및 로워서드 생성기 일괄 전환'] },
+      { title: '신규 유튜브 채널 브랜딩 세팅', days: 'Step 2', items: ['2560×1440 배너(1546×423 세이프존), 프로필, 소개문, 썸네일 템플릿 통일'] },
+      { title: '초기 배치(Batch) 콘텐츠 10편 사전 제작', days: 'Step 3', items: ['개원 전 핵심 진료과(심혈관·소화기내시경·정형외과 등) 대표 영상 확보'] },
+      { title: 'AI 검색(GEO)·온라인 예약 동선 점검', days: 'Step 4', items: ['병원 정보 구조화(진료과·의료진·오시는 길·예약 안내) 및 네이버/구글 플레이스 정비'] },
+      { title: '2027.11 개원 캠페인 동시 오픈', days: 'Step 5', items: ['오프라인(현수막·버스·택시)과 온라인 채널 메시지 일원화 송출'] }
+    ]
+  }
+];
+
+const CHECKLISTS = [
+  { id: 'c1', group: '의료법 제56조·제57조 1차 검수', text: '최고·최초·유일·완치·부작용 없음·100% 등 과장/보증/최상급 표현이 없는가?' },
+  { id: 'c2', group: '의료법 제56조·제57조 1차 검수', text: '치료 전·후 비교 사진이나 환자 체험담·후기성 문구가 무단 노출되지 않았는가?' },
+  { id: 'c3', group: '의료법 제56조·제57조 1차 검수', text: '전문의·전문병원·비급여 진료비·신의료기술 표기가 법적 요건에 맞는가?' },
+  { id: 'c4', group: 'AI기본법 · 저작권 검수', text: '생성형 AI 이미지·영상(Flow/Kling 등) 사용 구간에 AI 연출 표기 배지가 들어갔는가?' },
+  { id: 'c5', group: 'AI기본법 · 저작권 검수', text: 'BGM·라이브 연주곡·폰트·스톡 소스가 상업적 유튜브 송출 라이선스 범위 내인가?' },
+  { id: 'c6', group: '디자인 · 채널 원칙 검수', text: '쇼츠 9:16 세이프존(상단 15%·하단 20%) 안에 핵심 자막·배지가 안전하게 배치됐는가?' },
+  { id: 'c7', group: '디자인 · 채널 원칙 검수', text: '유튜브 커뮤니티 카드뉴스 4장에 고정댓글 영상 유도 및 번호 선택 댓글 유도가 빠졌는가?' },
+  { id: 'c8', group: '초상권 · 개인정보 보호', text: '배경에 환자/보호자 얼굴, 진료 차트, 모니터 개인정보, 차량 번호판이 찍히지 않았는가?' },
+  { id: 'c9', group: '촬영 마감 · 장비 관리', text: 'A7M4 바디·렌즈 분리 후 전자 건조함(습도 40~50%) 보관 완료?' },
+  { id: 'c10', group: '촬영 마감 · 백업', text: '촬영 원본 SD카드 이중 백업 및 Premiere 표준 폴더 트리 정리 완료?' }
+];
+
+const CS_TEMPLATES = [
+  { title: '부정 리뷰 1차 안전 답변 (대기시간·주차·응대)', tag: '의료법·개인정보 안전', body: '안녕하세요, 안양샘병원입니다. 방문 시 대기 및 안내 과정에서 불편을 드려 진심으로 죄송합니다. 남겨주신 소중한 의견은 관련 부서에 즉시 전달하여 진료 안내와 응대 절차를 세심히 점검하고 개선하겠습니다. 추가 확인이 필요하신 경우 병원 대표번호 또는 고객상담실로 연락 주시면 정성껏 안내해 드리겠습니다.' },
+  { title: '부정 리뷰 1차 안전 답변 (진료 만족도·설명 부족)', tag: '민감 CS 대응', body: '안녕하세요, 안양샘병원입니다. 진료 과정에서 충분한 설명과 공감을 느끼지 못하셔 불편을 겪으신 점 깊이 사과드립니다. 환자분 입장에서 더 명확하고 세심하게 안내해 드릴 수 있도록 해당 진료과와 내용을 공유하여 개선하겠습니다. 구체적인 확인이나 추가 상담이 필요하시면 고객상담실로 연락 부탁드립니다.' },
+  { title: '의료진 촬영 섭외 · 사전 질문지 안내', tag: '내부 협조', body: '과장님 안녕하세요, 홍보팀 이정엽 계장입니다. [시리즈명] 촬영 관련하여 사전 질문지 공유드립니다. 대본을 외우실 필요 없이 진료실에서 환자분께 설명하듯 편하게 말씀해 주시면 편집에서 깔끔하게 정리해 드리겠습니다. 촬영 일시: [일시/장소] / 예상 소요시간: 약 30분입니다.' },
+  { title: '현장 촬영 · 초상권 사전 구두 안내', tag: '초상권', body: '본 촬영본은 효산의료재단 샘병원 공식 유튜브·SNS 및 원내 건강정보 홍보 목적으로 활용됩니다. 화면 노출을 원치 않으시는 경우 촬영 전 말씀해 주시면 제외하거나 모자이크 처리해 드립니다.' },
+  { title: '유튜브 LIVE 외부 연주/공연 저작권 사전 확인', tag: '라이브 저작권', body: '안녕하세요, 샘병원 홍보팀입니다. 유튜브 생방송 송출 시 저작권 보호곡(최신 가요, 저작권 유효 편곡·캐롤 등)이 포함되면 방송 중단이나 채널 제재가 발생할 수 있습니다. 확정 전 연주곡 목록과 편곡 출처를 공유해 주시면 사전 확인 후 안내드리겠습니다.' }
+];
+
+let GLOSSARY_DATA = [
+  { term: '과장·보증·최상급 표현', en: 'Exaggerated Claim', cat: '의료법·심의', compare: true, ng: '100% 완치, 부작용 없는, 대한민국 최고·최초·유일 시술', ok: '증상 완화에 도움, 전문의 진단 후 맞춤 치료, 풍부한 임상 경험', tip: '의료법 제56조 최다 적발 항목. 단정적 형용사 대신 "도움이 될 수 있습니다" 등 완화 표현 사용.', related: ['객관적 근거 없는 수치', '치료 전후 사진'] },
+  { term: '치료 전후 사진', en: 'Before & After', cat: '의료법·심의', compare: true, ng: '보정·조명 조건이 다른 전후 비교 사진, 시술 효과 단정 비교', ok: '객관적 의학 설명 일러스트·모식도 활용 (불가피 시 동일 조건·부작용 명시)', tip: 'SNS·유튜브에서 치료 효과를 보장하는 듯한 전후 비교는 심의 반려 및 민원 1순위입니다.', related: ['환자 체험담·후기', '과장·보증·최상급 표현'] },
+  { term: '환자 체험담·후기', en: 'Patient Testimonial', cat: '의료법·심의', compare: true, ng: '치료 효과를 강조하는 환자 인터뷰·후기 영상, "여기서 싹 나았어요"', ok: '의료진의 객관적 질환·치료 원리 설명, 병원 이용 동선·시설 안내 중심', tip: '치료 경험담을 광고성으로 노출하면 의료법 위반 소지가 큽니다.', related: ['치료 전후 사진'] },
+  { term: '전문의 vs 전문병원', en: 'Specialist vs Specialty Hospital', cat: '의료법·심의', compare: true, ng: '지정받지 않은 상태에서 "관절 전문병원", "심혈관 전문센터" 표기', ok: '"정형외과 전문의 진료", "심혈관센터", "보건복지부 지정 [지정분야] 전문병원"', tip: '"전문병원" 명칭은 보건복지부 지정 기관만 사용 가능하며, 일반 병원은 "OO과 전문의"로 표기합니다.', related: ['과장·보증·최상급 표현'] },
+  { term: '비급여 진료비 안내', en: 'Non-covered Cost', cat: '의료법·심의', compare: true, ng: '"파격 할인 50%", "무료 검진 이벤트", "최저가 시술" 유인 문구', ok: '홈페이지 비급여 고지 기준에 따른 객관적 항목·비용 안내(유인·알선 금지)', tip: '가격 할인·면제·패키지 묶음으로 환자를 유인하는 문구는 의료법 제27조·56조 위반 위험이 높습니다.', related: ['심의필 대상·번호 표기'] },
+  { term: '신의료기술·최신 장비', en: 'Medical Device / Tech', cat: '의료법·심의', compare: true, ng: '"국내 유일 최첨단 장비로 완벽 진단", "획기적 신기술"', ok: '"정밀 진단을 돕는 [정식 장비명] 도입", 식약처 허가 범위 내 기능 설명', tip: '평가받지 않은 신의료기술이나 허가 범위를 벗어난 효능 안내는 금지됩니다.', related: ['과장·보증·최상급 표현'] },
+  { term: '타 의료기관 비교·비방', en: 'Comparative Ad', cat: '의료법·심의', compare: true, ng: '"다른 병원과 달리 재발 없는", "기존 병원보다 월등한"', ok: '타 기관 언급 없이 본원의 진료 프로토콜과 협진 시스템만 객관 서술', tip: '비교 대상이 특정되지 않더라도 우월성을 암시하는 비교 문구는 금지됩니다.', related: ['과장·보증·최상급 표현'] },
+  { term: '객관적 근거 없는 수치', en: 'Unsubstantiated Stats', cat: '의료법·심의', compare: true, ng: '"만족도 99%", "수술 성공률 99.9%" (근거 출처 미표기)', ok: '공신력 있는 학회·건강보험심사평가원 적정성 평가 1등급 등 출처·연도 명시', tip: '숫자를 쓸 때는 반드시 평가기관·시행연도 등 객관적 근거를 함께 표기합니다.', related: ['과장·보증·최상급 표현'] },
+  { term: '심의필 대상·번호 표기', en: 'Ad Review Number', cat: '의료법·심의', compare: true, ng: '유료 집행 배너·버스/택시 광고·온라인 광고에 심의 없이 게시', ok: '사전 심의 대상 매체 여부 확인 후 심의필 번호·유효기간 정확히 표기', tip: '단순 건강정보 콘텐츠라도 병원 유인·특정 시술 홍보 성격이 강하면 심의 대상이 될 수 있습니다.', related: ['비급여 진료비 안내'] },
+  { term: '협찬·공익 캠페인 표기', en: 'Sponsorship Disclosure', cat: '의료법·심의', compare: true, ng: '외부 기관·제약/기기 협찬 콘텐츠를 일반 정보처럼 무표기 게시', ok: '영상 초반 및 설명란에 협찬·제작 지원 사실을 명확히 고지', tip: '공익 캠페인과 상업적 광고의 경계를 분명히 해야 신뢰도와 법적 안전을 지킵니다.', related: ['AI 생성물 표기'] },
+  { term: 'AI 생성물 표기', en: 'AI Disclosure (AI기본법)', cat: 'AI·저작권', compare: true, ng: '실사처럼 보이는 AI 생성 환자·시술·질병 이미지를 무표기 송출', ok: '우측 상단 또는 자막에 "AI로 생성된 연출 이미지/영상입니다" 배지 고정', tip: '본 허브 [에셋·디자인 > 디자인 생성기]에서 투명 PNG 배지를 바로 뽑아 쓰세요.', related: ['라이브 연주·BGM 저작권'] },
+  { term: '라이브 연주·BGM 저작권', en: 'Music & Live Copyright', cat: 'AI·저작권', compare: true, ng: '유튜브 라이브에서 최신 가요·저작권 유효 캐롤·무단 BGM 연주/송출', ok: '퍼블릭 도메인 원곡(저작자 사후 70년 경과·비보호 편곡) 또는 라이선스 확보 BGM', tip: '라이브 중 저작권 보호곡이 감지되면 실시간 차단·수익 제한·다시보기 삭제가 발생할 수 있습니다.', related: ['초상권·원내 개인정보'] },
+  { term: '초상권·원내 개인정보', en: 'Portrait & Privacy', cat: 'AI·저작권', compare: true, ng: '동의 없는 환자·방문객 얼굴, 진료 차트·모니터·명찰 정보 노출', ok: '촬영 전 구두/서면 동의 확보, 배경 인물은 아웃포커싱·모자이크 처리', tip: '워크토크 등 현장 기동 촬영 시 촬영 직후 배경 개인정보를 현장에서 즉시 확인하세요.', related: ['라이브 연주·BGM 저작권'] },
+  { term: '크롭 세이프', en: 'Crop Safe Area', cat: '촬영·Premiere', compare: false, ng: '', ok: '16:9 촬영 시 중앙 9:16 영역에 인물·핵심 동작을 배치해 쇼츠 재가공 시 잘림 방지', tip: '본 허브 [디자인 생성기]에서 1080×1920 세이프존 투명 PNG를 받아 Premiere 최상단 트랙에 얹어 쓰세요.', related: ['PP11 S-Cinetone'] },
+  { term: 'PP11 S-Cinetone', en: 'Picture Profile 11', cat: '촬영·Premiere', compare: false, ng: '', ok: 'Sony A7M4 스튜디오 영상 표준(4200K · 60fps). 별도 LUT 없이 자연스러운 피부톤 구현', tip: '시간이 부족한 주간 고정 시리즈(물어보샘 등)의 색보정 공정을 크게 단축합니다.', related: ['크롭 세이프', '오디오 -14 LUFS'] },
+  { term: '오디오 -14 LUFS', en: 'YouTube Loudness Standard', cat: '촬영·Premiere', compare: false, ng: '', ok: '유튜브 권장 통합 음량(-14 LUFS, True Peak -1dB). BGM은 음성보다 -18~-22dB 낮게 믹싱', tip: 'Premiere Essential Sound에서 대화 음량 자동 일치를 걸어두면 쇼츠·롱폼 음량 편차가 사라집니다.', related: ['PP11 S-Cinetone'] }
+];
+
+const AI_PLAYBOOKS = [
+  { id: 'ai1', cat: 'AI 영상(SYNC)', date: '마스터 지침', title: 'AI 영상 제작 마스터 프롬프트 (SYNC 원칙)', sub: 'Google Flow(Veo 3.1) · Kling AI용 오류 방지 구조', meta: '프롬프트 1 · 약 2분', tags: ['#SYNC원칙', '#10초밀도통제', '#크롭세이프'],
+    prompt: `[AI 영상 제작 마스터 지침 적용]\n- 주제/장면: (예: 싱크대에서 미지근한 물로 손목·팔꿈치를 찜질하는 50대 한국인)\n- SYNC 원칙: 동작·카메라·조명·음향을 하나의 물리적 인과관계로 통일\n- 레퍼런스 역할 분리: 인물 외형 / 배경 공간 / 색감 톤을 명확히 분리 지정\n- 10초 클립 밀도 통제: 단일 동작 1개만 수행 (과도한 화면 전환·복잡한 손가락 동작 금지)\n- 크롭 세이프: 9:16 세로 크롭을 고려해 피사체를 화면 중앙 60% 이내 배치\n- 오류 방지 규칙: 텍스트·로고 생성 금지, 해부학적 손가락/관절 왜곡 방지, 자연광 4200K 톤 유지` },
+  { id: 'ai2', cat: '의료심의 검토', date: '컴플라이언스', title: '업로드 전 의료법 제56조·AI기본법 1차 사전 검수', sub: '대본 · 자막(.srt) · 카드뉴스 · 썸네일 문구 즉시 점검', meta: '프롬프트 1 · 약 1분', tags: ['#의료법56조', '#금지어점검', '#AI표기'],
+    prompt: `너는 효산의료재단 샘병원 홍보팀의 의료광고 1차 컴플라이언스 검수자야.\n아래 [원고/자막]을 의료법 제56조·제57조 및 AI기본법 기준으로 점검해 줘.\n1) 위험 표현(과장·비교·보증·최상급·치료효과 단정·전문병원 오표기)을 원문 그대로 발췌\n2) 각 위험 표현에 대한 안전한 대체 문구 제안\n3) 초상권·저작권·AI 생성물 표기 누락 여부 체크\n4) 최종 업로드 판정(안전 / 수정 후 게시 / 사전 심의 필요)\n\n[원고/자막 붙여넣기]:` },
+  { id: 'ai3', cat: '카피·GEO', date: '커뮤니티 4장', title: '유튜브 커뮤니티 카드뉴스 4장 카피 생성', sub: '1:1 4장 구성 · 고정댓글/번호 유도 제외 원칙 내장', meta: '프롬프트 1 · 약 2분', tags: ['#카드뉴스4장', '#건강정보', '#의료법안전'],
+    prompt: `안양샘병원(또는 지샘병원) 유튜브 커뮤니티에 올릴 건강정보 카드뉴스 4장 초안을 작성해 줘.\n- 주제: [질환/건강 주제 입력]\n- 1장(표지): 환자가 바로 공감할 15자 이내 후킹 타이틀 + 짧은 부제\n- 2장: 흔한 오해 또는 주요 원인 2~3가지 (짧은 불릿)\n- 3장: 일상에서 바로 실천할 관리법 2~3가지\n- 4장(마무리): 증상 지속 시 전문의 진료 권장 안내\n- 필수 제약: ① 의료법 제56조 위반 표현 금지 ② 4장 마무리에 "자세한 내용은 고정 댓글 영상 확인" 문구 절대 제외 ③ "1번/2번 댓글로 남겨주세요" 같은 번호 선택 댓글 유도 제외` },
+  { id: 'ai4', cat: '카피·GEO', date: 'AI 검색 대비', title: 'AI 검색·예약 유입용(GEO/AEO) 의학 원고 구조화', sub: 'AI 에이전트·검색엔진이 병원 정보를 정확히 인용하는 구조', meta: '프롬프트 1 · 약 3분', tags: ['#GEO', '#AEO', '#AI예약대비'],
+    prompt: `향후 AI 검색(ChatGPT·Gemini·네이버 AI 브리핑)에서 안양/군포 지역 환자가 질환·병원을 찾을 때 안양샘병원/지샘병원 콘텐츠가 정확히 인용되도록 아래 의학 주제를 GEO/AEO 구조로 정리해 줘.\n- 주제: [질환명 / 검사명 / 진료과]\n- 구성: ① 2문장 핵심 정의(두괄식) ② 주요 증상 체크리스트(표) ③ 검사·진단 및 치료 옵션(객관적 사실 중심, 과장 금지) ④ 자주 묻는 질문(FAQ) 4개 (질문형 H3 + 명확한 2~3문장 답변) ⑤ 안양샘병원/지샘병원 해당 진료과·위치·진료 안내 요약` },
+  { id: 'ai5', cat: 'AI 영상(SYNC)', date: 'Suno BGM', title: 'Suno 30초 병원 쇼츠·브이로그 BGM 프롬프트', sub: '저작권 걱정 없는 깔끔한 의료·건강 배경음악 생성', meta: '프롬프트 2 · 약 1분', tags: ['#Suno', '#BGM', '#저작권클린'],
+    prompt: `[스타일 1 - 물어보샘/건강정보 설명용 (차분·신뢰감)]\nInstrumental only, no vocals, warm acoustic piano and soft muted marimba, clean light corporate medical documentary background music, steady 98 BPM, airy and trustworthy mood, subtle percussion, uncluttered midrange so voiceover cuts through clearly.\n\n[스타일 2 - 워크토크/현장 쇼츠용 (밝고 경쾌함)]\nInstrumental only, no vocals, upbeat lo-fi acoustic guitar and light finger snaps, friendly hospital vlog background music, 110 BPM, bright and clean modern feel, minimal bass.` },
+  { id: 'ai6', cat: 'Premiere Pro', date: '편집 루틴', title: 'Premiere Pro 물어보샘·쇼츠 컷편집 고속 루틴', sub: '텍스트 기반 편집 + 오디오 -14 LUFS + 자막 프리셋 (Premiere 전용)', meta: '루틴 4 · 약 3분', tags: ['#PremierePro', '#편집자동화', '#김예훤사원협업'],
+    prompt: `1. 텍스트 기반 편집(Text-Based Editing)으로 '음/어' 및 0.4초 이상 무음 일괄 삭제\n2. Essential Sound > 대화 > 음량 자동 일치(-14 LUFS) 및 배경 소음 감소 적용\n3. 본 허브 [에셋·디자인 > 디자인 생성기]에서 뽑은 로워서드 PNG + 9:16 세이프존 오버레이 적용\n4. AI 생성 시각자료 트랙에 'AI 연출 표기' 투명 PNG 배지 동기화` },
+  { id: 'ai7', cat: '자동화', date: '월·수 자동화', title: 'Make.com + Google Sheets + Gemini 자동 갱신 설계', sub: '월(부정 리뷰) · 수(Premiere/AI 인사이트) → 대시보드 자동 반영', meta: '시나리오 2 · 1회 세팅', tags: ['#Make', '#GoogleSheets', '#자동업데이트'],
+    prompt: `[자동 업데이트 시나리오]\n1. Trigger: 매주 월 08:30 (부정 리뷰) / 매주 수 08:30 (Premiere Pro·AI·의료법 공지)\n2. Gemini 필터링: 영상 팁은 Adobe Premiere Pro만 포함(다빈치·파이널컷 제외), 의료법 제56조 체크 1줄 추가\n3. Google Sheets 적재: 컬럼 [date | title | summary | action_point | tags | status]\n   - 수요일 인사이트: status = LIVE (즉시 노출)\n   - 월요일 부정 리뷰/법령 이슈: status = DRAFT (팀 검수 후 LIVE로 변경 시 노출)\n4. 대시보드 연결: 시트 [웹에 게시 > CSV] URL을 index.html 상단 AUTO_FEEDS에 입력` }
+];
+
+/* ================= 3. RFC-4180 CSV 파서 & 자동 피드 엔진 ================= */
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], next = text[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') { cell += '"'; i++; }
+      else if (ch === '"') inQuotes = false;
+      else cell += ch;
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+      else if (ch === '\r' && next === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; i++; }
+      else if (ch === '\n' || ch === '\r') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+  }
+  if (cell.length || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows.filter(r => r.some(c => c !== ''));
+}
+
+function isLiveStatus(val) {
+  const s = (val || '').trim().toUpperCase();
+  return s === '' || s === 'LIVE';
+}
+
+async function loadAutoFeeds(manual = false) {
+  let loadedAny = false;
+  const bust = '?t=' + Date.now();
+  // 1) 일정
+  if (AUTO_FEEDS.scheduleCsvUrl) {
+    try {
+      const rows = parseCSV(await (await fetch(AUTO_FEEDS.scheduleCsvUrl + bust)).text()).slice(1);
+      const live = rows.filter(r => r[1] && isLiveStatus(r[4])).map(r => ({ date: r[0], title: r[1], series: r[2] || '일정', owner: r[3] || '홍보팀' }));
+      if (live.length) SCHEDULE_DATA = live.slice(0, 6);
+      FEED_STATUS.schedule = 'live'; loadedAny = true;
+    } catch { FEED_STATUS.schedule = 'error'; }
+  }
+  // 2) 리뷰 + 3) 인사이트
+  for (const [key, type, url, grad] of [
+    ['reviews', 'review', AUTO_FEEDS.reviewsCsvUrl, 'linear-gradient(135deg,#9f1239,#3b0764)'],
+    ['insights', 'insight', AUTO_FEEDS.insightsCsvUrl, 'linear-gradient(135deg,#005A8A,#0F2942)']
+  ]) {
+    if (!url) continue;
+    try {
+      const rows = parseCSV(await (await fetch(url + bust)).text()).slice(1);
+      const live = rows.filter(r => r[1] && isLiveStatus(r[5])).reverse().slice(0, 8).map(r => ({
+        type, date: `${r[0] || '최신'} · 자동 연동`, title: r[1], summary: r[2] || '',
+        bullets: (r[3] || '').split('|').map(s => s.trim()).filter(Boolean),
+        tags: (r[4] || '#자동업데이트').split(/\s+/).filter(Boolean), grad
+      }));
+      if (live.length) {
+        REFS_DATA = [...live, ...REFS_DATA.filter(x => x.type !== type || x.date.includes('표준'))];
+      }
+      FEED_STATUS[key] = 'live'; loadedAny = true;
+    } catch { FEED_STATUS[key] = 'error'; }
+  }
+  // 4) 심의·금지어
+  if (AUTO_FEEDS.glossaryCsvUrl) {
+    try {
+      const rows = parseCSV(await (await fetch(AUTO_FEEDS.glossaryCsvUrl + bust)).text()).slice(1);
+      const live = rows.filter(r => r[0] && isLiveStatus(r[6])).reverse().map(r => ({
+        term: r[0], en: r[1] || 'Auto Log', cat: r[2] || '의료법·심의', compare: !!(r[3] && r[4]),
+        ng: r[3] || '', ok: r[4] || '', tip: r[5] || 'Google Sheets 자동 반영 사례', related: ['과장·보증·최상급 표현']
+      }));
+      if (live.length) GLOSSARY_DATA = [...live, ...GLOSSARY_DATA.filter(g => g.en !== 'Auto Log')];
+      FEED_STATUS.glossary = 'live'; loadedAny = true;
+    } catch { FEED_STATUS.glossary = 'error'; }
+  }
+  FEED_STATUS.lastSync = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  if (manual) toast(loadedAny ? '최신 시트 데이터를 불러왔어요!' : '연결된 CSV URL이 없어 샘플 데이터로 표시 중입니다.');
+  render();
+}
+
+/* ================= 4. 아이콘 & 디자인 PNG 생성기 엔진 ================= */
+function isLightHex(hex) {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return false;
+  return (parseInt(h.slice(0,2),16)*0.299 + parseInt(h.slice(2,4),16)*0.587 + parseInt(h.slice(4,6),16)*0.114) > 186;
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function buildIconSvg(ic, { size = STATE.iconSize, sw = STATE.strokeW, color = STATE.iconColor, style = STATE.iconStyle } = {}) {
+  const innerStroke = isLightHex(color) ? '#111113' : '#ffffff';
+  if (style === 'circle') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="${color}"/><g transform="translate(4,4)" fill="none" stroke="${innerStroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ic.path}</g></svg>`;
+  }
+  if (style === 'rounded') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="${color}"/><g transform="translate(4,4)" fill="none" stroke="${innerStroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ic.path}</g></svg>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ic.path}</svg>`;
+}
+
+function downloadCanvas(canvas, filename, msg) {
+  const a = document.createElement('a');
+  a.download = filename; a.href = canvas.toDataURL('image/png'); a.click();
+  toast(msg);
+}
+
+function downloadIconPng(idx, px = 1024) {
+  const ic = ICONS_DATA[idx];
+  const blob = new Blob([buildIconSvg(ic, { size: px })], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = px; c.height = px;
+    c.getContext('2d').drawImage(img, 0, 0, px, px);
+    URL.revokeObjectURL(url);
+    downloadCanvas(c, `sam-icon-${ic.key}-${STATE.iconStyle}-${px}px.png`, `${ic.name} 투명 PNG(${px}px) 저장!`);
+  };
+  img.src = url;
+}
+function downloadIconSvg(idx) {
+  const ic = ICONS_DATA[idx];
+  const blob = new Blob([buildIconSvg(ic, { size: 512 })], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.download = `sam-icon-${ic.key}-${STATE.iconStyle}.svg`; a.href = url; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`${ic.name} SVG 저장!`);
+}
+
+// ① 로워서드(의료진 자막 바) PNG 그리기
+function drawLowerThird(canvas) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const themes = {
+    anyang: { main: '#005A8A', sub: '#003857', accent: '#66C2EC' },
+    gsam: { main: '#2EA1A2', sub: '#185A5B', accent: '#99F6E4' },
+    thesam: { main: '#0F2942', sub: '#071726', accent: '#00A8E8' }
+  };
+  const th = themes[STATE.ltHospital];
+  // 상단 시리즈 배지
+  ctx.font = '700 28px Pretendard, sans-serif';
+  const subW = Math.max(240, ctx.measureText(STATE.ltSub).width + 52);
+  roundRectPath(ctx, 48, 36, subW, 54, 14);
+  ctx.fillStyle = th.main; ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillText(STATE.ltSub, 74, 73);
+  // 메인 이름/직책 카드
+  ctx.font = '800 52px Pretendard, sans-serif';
+  const nameW = ctx.measureText(STATE.ltName).width;
+  ctx.font = '500 28px Pretendard, sans-serif';
+  const roleW = ctx.measureText(STATE.ltRole).width;
+  const boxW = Math.max(520, nameW + roleW + 130);
+  roundRectPath(ctx, 48, 102, boxW, 114, 18);
+  ctx.fillStyle = 'rgba(14, 16, 22, 0.90)'; ctx.fill();
+  ctx.strokeStyle = th.accent; ctx.lineWidth = 3; ctx.stroke();
+  // 좌측 포인트 바
+  roundRectPath(ctx, 64, 122, 10, 74, 5);
+  ctx.fillStyle = th.accent; ctx.fill();
+  // 텍스트
+  ctx.font = '800 50px Pretendard, sans-serif';
+  ctx.fillStyle = '#ffffff'; ctx.fillText(STATE.ltName, 94, 176);
+  ctx.font = '500 28px Pretendard, sans-serif';
+  ctx.fillStyle = '#cbd5e1'; ctx.fillText(STATE.ltRole, 94 + nameW + 24, 174);
+}
+function exportLowerThirdPng() {
+  const c = document.createElement('canvas'); c.width = 1400; c.height = 260;
+  drawLowerThird(c);
+  downloadCanvas(c, `sam-lowerthird-${STATE.ltHospital}.png`, '로워서드 투명 PNG 저장 완료!');
+}
+
+// ② AI 연출 표기 배지 PNG 그리기
+function drawAiBadge(canvas) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const txt = `✦  ${STATE.aiBadgeText}`;
+  ctx.font = '700 32px Pretendard, sans-serif';
+  const w = Math.min(canvas.width - 40, Math.max(300, ctx.measureText(txt).width + 68));
+  const x = (canvas.width - w) / 2, y = 26, h = 76;
+  roundRectPath(ctx, x, y, w, h, 38);
+  if (STATE.aiBadgeTheme === 'dark') {
+    ctx.fillStyle = 'rgba(17, 17, 19, 0.78)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+  } else if (STATE.aiBadgeTheme === 'anyang') {
+    ctx.fillStyle = 'rgba(0, 90, 138, 0.90)'; ctx.fill();
+    ctx.fillStyle = '#ffffff';
+  } else if (STATE.aiBadgeTheme === 'gsam') {
+    ctx.fillStyle = 'rgba(46, 161, 162, 0.92)'; ctx.fill();
+    ctx.fillStyle = '#ffffff';
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
+    ctx.fillStyle = '#111113';
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, canvas.width / 2, y + h / 2 + 1);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+function exportAiBadgePng() {
+  const c = document.createElement('canvas'); c.width = 760; c.height = 128;
+  drawAiBadge(c);
+  downloadCanvas(c, `sam-ai-badge-${STATE.aiBadgeTheme}.png`, 'AI 연출 표기 투명 PNG 저장 완료!');
+}
+
+// ③ 세이프존 투명 오버레이 PNG 생성기 (Premiere/Photoshop용)
+function exportSafeZonePng(kind) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  if (kind === 'shorts') {
+    c.width = 1080; c.height = 1920;
+    ctx.fillStyle = 'rgba(239,68,68,0.22)';
+    ctx.fillRect(0, 0, 1080, 288);       // 상단 15%
+    ctx.fillRect(0, 1536, 1080, 384);    // 하단 20%
+    ctx.fillRect(918, 288, 162, 1248);   // 우측 15% 버튼
+    ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 6; ctx.setLineDash([18, 12]);
+    ctx.strokeRect(48, 288, 870, 1248);
+    ctx.setLineDash([]); ctx.fillStyle = '#ffffff'; ctx.font = '700 36px Pretendard, sans-serif';
+    ctx.fillText('상단 피하기 (15% · 288px)', 60, 150);
+    ctx.fillText('하단 유튜브 UI / 설명 영역 (20% · 384px)', 60, 1740);
+    ctx.fillStyle = '#4ade80'; ctx.fillText('SAFE ZONE (핵심 자막·인물 배치)', 110, 920);
+    downloadCanvas(c, 'safezone-shorts-1080x1920.png', '9:16 쇼츠 세이프존 투명 PNG 저장!');
+  } else if (kind === 'crop') {
+    c.width = 1920; c.height = 1080;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, 656, 1080); ctx.fillRect(1264, 0, 656, 1080);
+    ctx.strokeStyle = '#00A8E8'; ctx.lineWidth = 6; ctx.setLineDash([16, 12]);
+    ctx.strokeRect(656, 4, 608, 1072);
+    ctx.setLineDash([]); ctx.fillStyle = '#38bdf8'; ctx.font = '700 34px Pretendard, sans-serif';
+    ctx.fillText('9:16 쇼츠 크롭 영역 (608×1080)', 705, 540);
+    downloadCanvas(c, 'safezone-16x9-to-9x16-crop-1920x1080.png', '16:9→9:16 크롭 가이드 PNG 저장!');
+  } else {
+    c.width = 2560; c.height = 1440;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, 2560, 508); ctx.fillRect(0, 932, 2560, 508);
+    ctx.fillStyle = 'rgba(0,90,138,0.28)';
+    ctx.fillRect(0, 508, 507, 424); ctx.fillRect(2053, 508, 507, 424);
+    ctx.strokeStyle = '#2EA1A2'; ctx.lineWidth = 8; ctx.setLineDash([20, 14]);
+    ctx.strokeRect(507, 508, 1546, 423);
+    ctx.setLineDash([]); ctx.fillStyle = '#5eead4'; ctx.font = '700 48px Pretendard, sans-serif';
+    ctx.fillText('모바일 · PC 공통 안전 영역 (1546 × 423 px)', 780, 730);
+    downloadCanvas(c, 'safezone-youtube-banner-2560x1440.png', '유튜브 채널 배너 세이프존 PNG 저장!');
+  }
+}
+
+function drawStudioPreviews() {
+  drawLowerThird(document.getElementById('cv-lt'));
+  drawAiBadge(document.getElementById('cv-ai'));
+}
+
+/* ================= 5. 화면별 렌더러 ================= */
+function render() {
+  const root = document.getElementById('view-root');
+  if (STATE.page === 'home') root.innerHTML = renderHome();
+  else if (STATE.page === 'assets') { root.innerHTML = renderAssets(); if (STATE.assetTab === 'studio') drawStudioPreviews(); }
+  else if (STATE.page === 'fonts') root.innerHTML = renderFonts();
+  else if (STATE.page === 'refs') root.innerHTML = renderRefs();
+  else if (STATE.page === 'workflow') root.innerHTML = renderWorkflow();
+  else if (STATE.page === 'glossary') root.innerHTML = renderGlossary();
+  else if (STATE.page === 'ai') root.innerHTML = renderAI();
+}
+
+function renderHome() {
+  const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+  const doneCnt = Object.values(STATE.doneChecks).filter(Boolean).length;
+  const cls = STATE.homeView === 'grid' ? 'grid-2' : 'list-col';
+  const liveCount = Object.values(FEED_STATUS).filter(v => v === 'live').length;
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+      <div>
+        <div style="font-size:0.82rem;color:var(--muted);margin-bottom:4px;">${today}</div>
+        <h2 style="font-size:1.5rem;font-weight:800;">효산의료재단 샘병원 홍보팀 허브</h2>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="status-pill" onclick="openAlertModal()" style="cursor:pointer;">
+          <span class="status-dot" style="background:${liveCount ? 'var(--green)' : 'var(--amber)'};"></span>
+          ${liveCount ? `자동 시트 ${liveCount}개 연동` : '샘플 모드 (시트 연결 대기)'}
+        </span>
+        <div class="ctrl-group">
+          <button class="${STATE.homeView==='grid'?'active':''}" onclick="STATE.homeView='grid';render()">그리드</button>
+          <button class="${STATE.homeView==='list'?'active':''}" onclick="STATE.homeView='list';render()">리스트</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:14px 16px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b style="font-size:0.86rem;">📅 이번 주 주요 일정 · 자동 리포트</b>
+        <button class="btn-sm" onclick="loadAutoFeeds(true)">🔄 새로고침</button>
+      </div>
+      <div class="sched-strip">
+        ${SCHEDULE_DATA.map(s => `
+          <div class="sched-item" style="border-left-color:${s.series==='LIVE'?'#005A8A':'#2EA1A2'};">
+            <div style="font-size:0.7rem;color:var(--muted);">${s.date} · ${s.series}</div>
+            <div style="font-weight:700;margin-top:2px;">${s.title}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="sec-head"><h3>활용 자산 · 디자인 스튜디오<span>PNG 즉시 생성 · 공식 컬러 #005A8A / #2EA1A2</span></h3></div>
+    <div class="${cls}">
+      <div class="card clickable" onclick="go('assets','icons')">
+        <div class="mini-preview">
+          ${[0,2,3,4,10,39].map(i => buildIconSvg(ICONS_DATA[i], { size: 30, sw: 1.7, color: i%2===0 ? '#005A8A' : '#2EA1A2', style: 'rounded' })).join('')}
+        </div>
+        <div style="font-weight:700;">🎛️ 의료·심혈관·내시경 아이콘 40종</div>
+        <div class="tags"><span class="tag">PNG 1024px 투명</span><span class="tag">배지형 변환</span><span class="tag">SVG</span></div>
+      </div>
+      <div class="card clickable" onclick="go('assets','studio')">
+        <div class="mini-preview" style="flex-direction:column;gap:6px;">
+          <span style="background:#005A8A;color:#fff;font-size:0.7rem;font-weight:700;padding:3px 10px;border-radius:6px;">물어보샘 | 정형외과</span>
+          <span style="background:rgba(46,161,162,0.22);border:1px solid #2EA1A2;color:#99f6e4;font-size:0.72rem;padding:4px 12px;border-radius:99px;">✦ AI로 생성된 연출 이미지입니다</span>
+        </div>
+        <div style="font-weight:700;">🎨 영상·디자인 그래픽 생성기</div>
+        <div class="tags"><span class="tag">로워서드 PNG</span><span class="tag">AI 표기 배지</span><span class="tag">세이프존 가이드</span></div>
+      </div>
+      <div class="card clickable" onclick="go('assets','brand')">
+        <div class="mini-preview" style="gap:8px;">
+          <span style="width:36px;height:36px;border-radius:10px;background:#005A8A;" title="안양샘 #005A8A"></span>
+          <span style="width:36px;height:36px;border-radius:10px;background:#2EA1A2;" title="지샘 #2EA1A2"></span>
+          <span style="width:36px;height:36px;border-radius:10px;background:#0F2942;border:1px solid #00A8E8;" title="더샘 2027"></span>
+          <span style="width:36px;height:36px;border-radius:10px;background:#FACC15;"></span>
+        </div>
+        <div style="font-weight:700;">📐 컬러 램프 · 규격 · 폴더 트리</div>
+        <div class="tags"><span class="tag">안양샘 #005A8A</span><span class="tag">지샘 #2EA1A2</span><span class="tag">규격표</span></div>
+      </div>
+      <div class="card clickable" onclick="go('fonts')">
+        <div class="mini-preview" style="justify-content:space-around;">
+          <span style="font-size:2rem;font-weight:800;">Aa</span>
+          <span style="font-size:2rem;font-weight:800;color:#2EA1A2;">가</span>
+        </div>
+        <div style="font-weight:700;">Tt 자막 · 썸네일 폰트 스튜디오</div>
+        <div class="tags"><span class="tag">실시간 문장 테스트</span><span class="tag">2종 비교</span><span class="tag">상업 무료</span></div>
+      </div>
+    </div>
+
+    <div class="sec-head"><h3>기준 · 컴플라이언스 · 자동 리포트<span>10년 홍보팀 표준 아카이브</span></h3></div>
+    <div class="${cls}">
+      <div class="card clickable" onclick="go('workflow','process')">
+        <div class="mini-preview" style="font-size:0.74rem;color:#99f6e4;">
+          물어보샘 · 닥터샘톡톡 LIVE · 워크토크 · 카드뉴스 · 더샘 2027
+        </div>
+        <div style="font-weight:700;">🔀 5대 제작 공정 · 체크리스트</div>
+        <div class="tags"><span class="tag">SOP 5종</span><span class="tag">체크 ${doneCnt}/${CHECKLISTS.length}</span><span class="tag">CS 5종</span></div>
+      </div>
+      <div class="card clickable" onclick="go('glossary')">
+        <div class="mini-preview" style="font-size:0.74rem;gap:8px;">
+          <span style="color:#fca5a5;">❌ 전문병원·100% 완치</span> → <span style="color:#86efac;">✅ 전문의·완화 도움</span>
+        </div>
+        <div style="font-weight:700;">📖 의료심의 · 저작권 사전 (${GLOSSARY_DATA.length})</div>
+        <div class="tags"><span class="tag">의료법 56·57조</span><span class="tag">라이브 음원</span><span class="tag">AI기본법</span></div>
+      </div>
+      <div class="card clickable" onclick="go('refs')">
+        <div class="mini-preview" style="padding:10px;">
+          <div style="flex:1;height:50px;border-radius:10px;background:linear-gradient(135deg,#005A8A,#0F2942);"></div>
+          <div style="flex:1;height:50px;border-radius:10px;background:linear-gradient(135deg,#9f1239,#3b0764);"></div>
+          <div style="flex:1;height:50px;border-radius:10px;background:linear-gradient(135deg,#2EA1A2,#005A8A);"></div>
+        </div>
+        <div style="font-weight:700;">🔖 레퍼런스 · 월/수 자동 리포트</div>
+        <div class="tags"><span class="tag">수 08:30 Premiere/AI</span><span class="tag">월 08:30 리뷰</span></div>
+      </div>
+      <div class="card clickable" onclick="go('ai')">
+        <div class="mini-preview" style="justify-content:space-between;padding:12px 16px;">
+          <span style="font-size:0.8rem;color:var(--muted);">✨ AI 영상 SYNC · GEO · 카드뉴스 4장 · Suno</span>
+          <span style="background:var(--anyang);color:#fff;width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;">↑</span>
+        </div>
+        <div style="font-weight:700;">✨ AI · GEO 플레이북 (${AI_PLAYBOOKS.length})</div>
+        <div class="tags"><span class="tag">SYNC 원칙</span><span class="tag">GEO/AEO</span><span class="tag">Premiere Pro</span></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAssets() {
+  const tab = STATE.assetTab;
+  let body = '';
+  if (tab === 'icons') {
+    const filtered = ICONS_DATA.map((ic, origIdx) => ({ ...ic, origIdx })).filter(ic => {
+      if (STATE.iconCat !== 'all' && ic.cat !== STATE.iconCat) return false;
+      if (STATE.iconQ && !`${ic.name} ${ic.key} ${ic.tags}`.toLowerCase().includes(STATE.iconQ.toLowerCase())) return false;
+      return true;
+    });
+    const gridCls = STATE.assetDensity === 'tight' ? 'grid-tight' : 'grid-3';
+    body = `
+      <div class="ctrl-row">
+        <div class="ctrl-group">분류
+          ${[['all','전체 40'],['medical','의료·심혈관·내시경 16'],['wellness','건강·생활 8'],['video','영상·자막 10'],['guide','안내·심의 6']].map(([k,l]) =>
+            `<button class="${STATE.iconCat===k?'active':''}" onclick="STATE.iconCat='${k}';render()">${l}</button>`
+          ).join('')}
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-group">스타일
+          ${[['line','라인(투명)'],['circle','원형 배지'],['rounded','라운드 배지']].map(([k,l]) =>
+            `<button class="${STATE.iconStyle===k?'active':''}" onclick="STATE.iconStyle='${k}';render()">${l}</button>`
+          ).join('')}
+        </div>
+        <div class="ctrl-group">굵기
+          ${[1.25, 1.5, 1.75, 2, 2.5].map(v => `<button class="${STATE.strokeW===v?'active':''}" onclick="STATE.strokeW=${v};render()">${v}</button>`).join('')}
+        </div>
+        <div class="ctrl-group">컬러
+          ${ICON_COLORS.map(([c,l]) => `<button class="color-dot ${STATE.iconColor.toLowerCase()===c.toLowerCase()?'active':''}" style="background:${c};" title="${l} (${c})" onclick="STATE.iconColor='${c}';render()"></button>`).join('')}
+          <input type="color" value="${STATE.iconColor}" onchange="STATE.iconColor=this.value;render()" title="직접 색상" style="width:22px;height:22px;border:none;background:none;cursor:pointer;" />
+        </div>
+      </div>
+      <input class="search-input" value="${STATE.iconQ}" oninput="STATE.iconQ=this.value;render()" placeholder="아이콘 검색 (예: 심혈관, 내시경, 정형외과, AI, 경고)..." />
+      <div class="ctrl-row" style="justify-content:space-between;">
+        <span style="font-size:0.78rem;color:var(--muted);">${filtered.length}개 · 클릭 시 투명 PNG(512/1024px) & SVG 내보내기</span>
+        <div class="ctrl-group">보기
+          <button class="${STATE.assetDensity==='large'?'active':''}" onclick="STATE.assetDensity='large';render()">크게</button>
+          <button class="${STATE.assetDensity==='tight'?'active':''}" onclick="STATE.assetDensity='tight';render()">촘촘</button>
+        </div>
+      </div>
+      <div class="${gridCls}">
+        ${filtered.map(ic => `
+          <div class="card clickable" style="text-align:center;padding:${STATE.assetDensity==='large'?'18px 10px':'12px 6px'};" onclick="openIconModal(${ic.origIdx})">
+            <div style="min-height:52px;display:flex;align-items:center;justify-content:center;">${buildIconSvg(ic)}</div>
+            <div style="font-size:0.82rem;font-weight:700;margin-top:8px;">${ic.name}</div>
+            <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">PNG · SVG</div>
+          </div>`).join('')}
+      </div>`;
+  } else if (tab === 'studio') {
+    body = `
+      <div class="list-col">
+        <!-- ① 로워서드 생성기 -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div><b style="font-size:1rem;">🎬 의료진 로워서드(자막 바) 투명 PNG 생성기</b><div style="font-size:0.76rem;color:var(--muted);">병원 공식 컬러로 Premiere Pro·쇼츠용 자막 바를 즉시 제작</div></div>
+            <button class="btn-sm btn-anyang" onclick="exportLowerThirdPng()">⬇ 투명 PNG 저장 (1400×260)</button>
+          </div>
+          <div class="ctrl-row" style="margin-top:12px;">
+            <div class="ctrl-group">병원 톤
+              <button class="${STATE.ltHospital==='anyang'?'active':''}" onclick="STATE.ltHospital='anyang';render()">안양샘 (#005A8A)</button>
+              <button class="${STATE.ltHospital==='gsam'?'active':''}" onclick="STATE.ltHospital='gsam';render()">지샘 (#2EA1A2)</button>
+              <button class="${STATE.ltHospital==='thesam'?'active':''}" onclick="STATE.ltHospital='thesam';render()">더샘 2027</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <input class="text-input" value="${STATE.ltSub}" oninput="STATE.ltSub=this.value;drawStudioPreviews()" placeholder="상단 배지 (예: 물어보샘 | 심장내과)" />
+            <input class="text-input" value="${STATE.ltName}" oninput="STATE.ltName=this.value;drawStudioPreviews()" placeholder="의료진 성함 (예: 홍길동 과장)" />
+          </div>
+          <input class="text-input" value="${STATE.ltRole}" oninput="STATE.ltRole=this.value;drawStudioPreviews()" placeholder="소속·직책 (예: 안양샘병원 심혈관센터 전문의)" />
+          <div class="checker-box"><canvas id="cv-lt" width="1400" height="260"></canvas></div>
+        </div>
+
+        <!-- ② AI 표기 배지 생성기 -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div><b style="font-size:1rem;">✦ AI 연출 표기 배지 PNG 생성기 (AI기본법 대응)</b><div style="font-size:0.76rem;color:var(--muted);">Flow·Kling 생성 이미지/영상 우측 상단에 바로 얹는 투명 라벨</div></div>
+            <button class="btn-sm btn-gsam" onclick="exportAiBadgePng()">⬇ 투명 PNG 저장</button>
+          </div>
+          <div class="ctrl-row" style="margin-top:12px;">
+            <div class="ctrl-group">문구 프리셋
+              <button onclick="STATE.aiBadgeText='AI로 생성된 연출 이미지입니다';render()">이미지 고지</button>
+              <button onclick="STATE.aiBadgeText='AI로 생성된 연출 영상입니다';render()">영상 고지</button>
+              <button onclick="STATE.aiBadgeText='AI 연출 자료';render()">짧은 라벨</button>
+            </div>
+            <div class="ctrl-group">테마
+              <button class="${STATE.aiBadgeTheme==='dark'?'active':''}" onclick="STATE.aiBadgeTheme='dark';render()">다크 반투명</button>
+              <button class="${STATE.aiBadgeTheme==='anyang'?'active':''}" onclick="STATE.aiBadgeTheme='anyang';render()">안양샘</button>
+              <button class="${STATE.aiBadgeTheme==='gsam'?'active':''}" onclick="STATE.aiBadgeTheme='gsam';render()">지샘</button>
+              <button class="${STATE.aiBadgeTheme==='light'?'active':''}" onclick="STATE.aiBadgeTheme='light';render()">화이트</button>
+            </div>
+          </div>
+          <input class="text-input" value="${STATE.aiBadgeText}" oninput="STATE.aiBadgeText=this.value;drawStudioPreviews()" placeholder="표기 문구 직접 입력" />
+          <div class="checker-box" style="padding:14px;"><canvas id="cv-ai" width="760" height="128"></canvas></div>
+        </div>
+
+        <!-- ③ 세이프존 오버레이 생성기 -->
+        <div class="card">
+          <b style="font-size:1rem;">📐 세이프존 투명 오버레이 PNG 다운로드</b>
+          <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Premiere Pro·Photoshop 최상단 레이어에 얹어두고 자막·배지 잘림을 확인하세요.</p>
+          <div class="grid-2">
+            <button class="btn-sm btn-anyang" style="justify-content:center;padding:12px;" onclick="exportSafeZonePng('shorts')">⬇ 9:16 쇼츠 세이프존 (1080×1920)</button>
+            <button class="btn-sm btn-gsam" style="justify-content:center;padding:12px;" onclick="exportSafeZonePng('crop')">⬇ 16:9→9:16 크롭 가이드 (1920×1080)</button>
+            <button class="btn-sm btn-pink" style="justify-content:center;padding:12px;" onclick="exportSafeZonePng('banner')">⬇ 유튜브 채널 배너 세이프존 (2560×1440)</button>
+          </div>
+        </div>
+      </div>`;
+  } else if (tab === 'brand') {
+    body = `
+      <div class="list-col">
+        ${BRAND_SYSTEMS.map(b => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <div><b style="font-size:1rem;">${b.name}</b> <span style="font-size:0.78rem;color:var(--muted);">${b.desc}</span></div>
+              <button class="btn-sm" onclick="copyText('${b.code}','${b.name} 메인 컬러 ${b.code} 복사!')">📋 ${b.code} · ${b.rgb}</button>
+            </div>
+            <div class="ramp-bar">
+              ${b.ramp.map(r => `<div class="ramp-cell" style="background:${r.hex};color:${r.dark?'#0f172a':'#ffffff'};" onclick="copyText('${r.hex}','${r.hex} 복사!')"><span>${r.step}</span><span>${r.hex}</span></div>`).join('')}
+            </div>
+          </div>`).join('')}
+
+        <div class="card">
+          <b style="font-size:1rem;">📏 채널별 표준 디자인 규격 & 8pt 스페이싱</b>
+          <table class="spec-table">
+            <thead><tr><th>포맷</th><th>해상도</th><th>세이프존 / 여백</th><th>비고</th></tr></thead>
+            <tbody>${DESIGN_SPECS.map(s => `<tr><td><b>${s.name}</b></td><td><code>${s.size}</code></td><td>${s.safe}</td><td style="color:var(--muted);">${s.note}</td></tr>`).join('')}</tbody>
+          </table>
+          <div style="display:flex;align-items:flex-end;gap:12px;margin-top:16px;flex-wrap:wrap;">
+            ${[8,16,24,32,48,64].map(pt => `<div style="text-align:center;"><div style="width:${pt}px;height:14px;background:var(--gsam);border-radius:4px;margin:0 auto 4px;"></div><span style="font-size:0.7rem;color:var(--muted);">${pt}px</span></div>`).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <b style="font-size:1rem;">📁 Premiere Pro 표준 프로젝트 폴더 트리</b>
+            <button class="btn-sm btn-gsam" onclick="copyText(FOLDER_TREE_TXT,'폴더 구조가 복사되었어요!')">📋 트리 복사</button>
+          </div>
+          <pre class="prompt-code" style="margin-bottom:0;">${FOLDER_TREE_TXT}</pre>
+        </div>
+      </div>`;
+  } else {
+    body = `
+      <div class="list-col">
+        ${PRESETS_DATA.map((p, i) => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div><div style="font-weight:700;">${p.title}</div><div style="font-size:0.76rem;color:var(--muted);">${p.cat}</div></div>
+              <button class="btn-sm btn-anyang" onclick="copyText('[${p.title}] ${p.cat}\\n세팅: ${p.spec}\\n참고: ${p.note}','프리셋 세팅 복사!')">📋 세팅 복사</button>
+            </div>
+            <div style="background:#121215;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700;color:#7dd3fc;font-size:0.86rem;">${p.spec}</div>
+            <div style="font-size:0.8rem;color:var(--muted);">💡 ${p.note}</div>
+          </div>`).join('')}
+        <div class="card">
+          <b style="font-size:1rem;">🗓️ 병원 연간 시즌성 보건 캘린더 (Evergreen Map)</b>
+          <div class="cal-grid">
+            ${HEALTH_CALENDAR.map(c => `<div class="cal-card"><b style="color:#5eead4;font-size:0.84rem;">${c.m} · ${c.t}</b><div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${c.d}</div></div>`).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${tab==='icons'?'active':''}" onclick="STATE.assetTab='icons';render()">아이콘 <span class="seg-cnt">${ICONS_DATA.length}</span></button>
+      <button class="seg-btn ${tab==='studio'?'active':''}" onclick="STATE.assetTab='studio';render()">🎨 디자인 생성기 <span class="seg-cnt">3</span></button>
+      <button class="seg-btn ${tab==='brand'?'active':''}" onclick="STATE.assetTab='brand';render()">컬러·규격 파운데이션</button>
+      <button class="seg-btn ${tab==='presets'?'active':''}" onclick="STATE.assetTab='presets';render()">촬영 프리셋·연간맵</button>
+    </div>${body}`;
+}
+
+function renderFonts() {
+  const list = FONTS_DATA.filter(f => {
+    if (STATE.fontTab === 'fav' && !STATE.fontFavs.includes(f.id)) return false;
+    if (STATE.fontTab !== 'all' && STATE.fontTab !== 'fav' && f.cat !== STATE.fontTab) return false;
+    if (STATE.fontQ && !`${f.name} ${f.ko} ${f.use}`.toLowerCase().includes(STATE.fontQ.toLowerCase())) return false;
+    return true;
+  });
+  const compareHtml = STATE.fontCompare.length ? `
+    <div class="compare-tray">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <b style="font-size:0.86rem;color:#f472b6;">나란히 비교 (${STATE.fontCompare.length}/2)</b>
+        <button class="btn-sm" onclick="STATE.fontCompare=[];render()">비교 닫기</button>
+      </div>
+      <div class="grid-2">${STATE.fontCompare.map(id => {
+        const f = FONTS_DATA.find(x => x.id === id);
+        return `<div class="font-box ${STATE.fontBg}" style="margin:0;font-family:${f.family};font-size:${STATE.fontSize}px;font-weight:${STATE.fontWeight};"><div style="font-family:Pretendard;font-size:0.72rem;opacity:0.7;margin-bottom:6px;">${f.name} (${f.ko})</div>${STATE.fontText}</div>`;
+      }).join('')}</div>
+    </div>` : '';
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.fontTab==='fav'?'active':''}" onclick="STATE.fontTab='fav';render()">★ 즐겨찾기 <span class="seg-cnt">${STATE.fontFavs.length}</span></button>
+      <button class="seg-btn ${STATE.fontTab==='all'?'active':''}" onclick="STATE.fontTab='all';render()">전체 <span class="seg-cnt">${FONTS_DATA.length}</span></button>
+      <button class="seg-btn ${STATE.fontTab==='고딕·자막'?'active':''}" onclick="STATE.fontTab='고딕·자막';render()">고딕·자막</button>
+      <button class="seg-btn ${STATE.fontTab==='명조·감성'?'active':''}" onclick="STATE.fontTab='명조·감성';render()">명조·감성</button>
+      <button class="seg-btn ${STATE.fontTab==='타이틀·썸네일'?'active':''}" onclick="STATE.fontTab='타이틀·썸네일';render()">타이틀·썸네일</button>
+    </div>
+    <div class="card" style="margin-bottom:14px;padding:14px;">
+      <div style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--muted);" onclick="STATE.fontPreviewOpen=!STATE.fontPreviewOpen;render()">
+        ${STATE.fontPreviewOpen?'▼':'▶'} 미리보기 조절 — 문장 · 크기(${STATE.fontSize}px) · 병원 배경
+      </div>
+      ${STATE.fontPreviewOpen ? `
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+          <input class="search-input" style="margin:0;" value="${STATE.fontText.replace(/"/g,'"')}" oninput="STATE.fontText=this.value;document.querySelectorAll('.js-font-prev').forEach(e=>e.textContent=this.value)" />
+          <div class="ctrl-row" style="margin:0;">
+            <div class="ctrl-group">크기 <input type="range" min="16" max="42" value="${STATE.fontSize}" oninput="STATE.fontSize=+this.value;document.querySelectorAll('.js-font-prev').forEach(e=>e.style.fontSize=this.value+'px')" /></div>
+            <div class="ctrl-group">배경
+              <button class="${STATE.fontBg==='bg-anyang'?'active':''}" onclick="STATE.fontBg='bg-anyang';render()">안양샘</button>
+              <button class="${STATE.fontBg==='bg-gsam'?'active':''}" onclick="STATE.fontBg='bg-gsam';render()">지샘</button>
+              <button class="${STATE.fontBg==='bg-dark'?'active':''}" onclick="STATE.fontBg='bg-dark';render()">다크</button>
+              <button class="${STATE.fontBg==='bg-light'?'active':''}" onclick="STATE.fontBg='bg-light';render()">화이트</button>
+            </div>
+          </div>
+        </div>` : ''}
+    </div>
+    <input class="search-input" value="${STATE.fontQ}" oninput="STATE.fontQ=this.value;render()" placeholder="폰트 검색 (한글/영문/용도)..." />
+    ${compareHtml}
+    <div class="list-col">${list.map(f => {
+      const isFav = STATE.fontFavs.includes(f.id), isCmp = STATE.fontCompare.includes(f.id);
+      return `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+          <div><b style="font-size:1.05rem;">${f.name}</b> <span style="color:var(--muted);font-size:0.85rem;">${f.ko}</span>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${f.license} · ${f.use}</div></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-sm" onclick="toggleFontFav('${f.id}')">${isFav?'★':'☆'}</button>
+            <button class="btn-sm ${isCmp?'btn-pink':''}" onclick="toggleFontCmp('${f.id}')">${isCmp?'☑ 비교중':'☐ 비교'}</button>
+            <button class="btn-sm" onclick="copyText('${f.name} (${f.ko}) - ${f.license}','폰트 정보 복사!')">📋 복사</button>
+          </div>
+        </div>
+        <div class="font-box ${STATE.fontBg} js-font-prev" style="font-family:${f.family};font-size:${STATE.fontSize}px;font-weight:${f.weights.includes(STATE.fontWeight)?STATE.fontWeight:f.weights[0]};">${STATE.fontText}</div>
+        <div class="weight-pills">${f.weights.map(w => `<button class="${STATE.fontWeight===w?'active':''}" onclick="STATE.fontWeight=${w};render()">가 Aa ${w}</button>`).join('')}</div>
+      </div>`;
+    }).join('')}</div>`;
+}
+function toggleFontFav(id) { STATE.fontFavs = STATE.fontFavs.includes(id) ? STATE.fontFavs.filter(x => x !== id) : [...STATE.fontFavs, id]; localStorage.setItem('sam_font_favs', JSON.stringify(STATE.fontFavs)); render(); }
+function toggleFontCmp(id) { if (STATE.fontCompare.includes(id)) STATE.fontCompare = STATE.fontCompare.filter(x => x !== id); else if (STATE.fontCompare.length < 2) STATE.fontCompare.push(id); else { STATE.fontCompare.shift(); STATE.fontCompare.push(id); } render(); }
+
+function renderRefs() {
+  const list = REFS_DATA.filter(r => STATE.refTab === 'all' || r.type === STATE.refTab);
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+      <span style="font-size:0.78rem;color:var(--muted);">자동 피드: 월 08:30 리뷰(${FEED_STATUS.reviews}) · 수 08:30 인사이트(${FEED_STATUS.insights})</span>
+      <button class="btn-sm btn-gsam" onclick="loadAutoFeeds(true)">🔄 시트 지금 동기화</button>
+    </div>
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.refTab==='all'?'active':''}" onclick="STATE.refTab='all';render()">전체 <span class="seg-cnt">${REFS_DATA.length}</span></button>
+      <button class="seg-btn ${STATE.refTab==='insight'?'active':''}" onclick="STATE.refTab='insight';render()">트렌드 인사이트(수)</button>
+      <button class="seg-btn ${STATE.refTab==='review'?'active':''}" onclick="STATE.refTab='review';render()">부정 리뷰 요약(월)</button>
+      <button class="seg-btn ${STATE.refTab==='recipe'?'active':''}" onclick="STATE.refTab='recipe';render()">스타일 레시피</button>
+    </div>
+    <div class="list-col">${list.map(r => `
+      <article class="card" style="padding:14px;">
+        <div class="mag-banner" style="background:${r.grad};">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span class="mag-badge">${r.type.toUpperCase()}</span><span style="font-size:0.75rem;opacity:0.88;">${r.date}</span></div>
+          <h3 style="font-size:1.08rem;font-weight:800;margin-top:16px;">${r.title}</h3>
+        </div>
+        <p style="font-size:0.86rem;color:#d1d5db;margin-bottom:10px;">${r.summary}</p>
+        <ul style="padding-left:18px;font-size:0.82rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;">${r.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+        <div class="tags">${r.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+      </article>`).join('')}</div>`;
+}
+
+function renderWorkflow() {
+  const tab = STATE.wfTab;
+  let body = '';
+  if (tab === 'process') {
+    const proc = WORKFLOW_PROCESSES.find(p => p.id === STATE.wfProcId) || WORKFLOW_PROCESSES[0];
+    const doneCount = proc.steps.filter((_, i) => STATE.doneSteps[`${proc.id}_${i}`]).length;
+    body = `
+      <div class="ctrl-row">
+        <div class="ctrl-group" style="flex-wrap:wrap;border-radius:14px;">
+          ${WORKFLOW_PROCESSES.map(p => `<button class="${STATE.wfProcId===p.id?'active':''}" onclick="STATE.wfProcId='${p.id}';render()">${p.title}</button>`).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div><h3 style="font-size:1.1rem;font-weight:800;">🎬 ${proc.title}</h3><p style="font-size:0.82rem;color:var(--muted);margin-top:4px;">${proc.desc}</p></div>
+          <div style="text-align:right;white-space:nowrap;"><b style="color:${doneCount===proc.steps.length?'var(--green)':'var(--text)'};">${doneCount} / ${proc.steps.length} 단계</b><div style="font-size:0.74rem;color:var(--muted);">${proc.duration}</div></div>
+        </div>
+        <div class="goal-box">◎ 목표: ${proc.goal}</div>
+        ${proc.steps.map((s, idx) => {
+          const key = `${proc.id}_${idx}`, isDone = !!STATE.doneSteps[key];
+          return `<div class="step-item ${isDone?'done':''}" onclick="toggleStep('${key}')">
+            <div class="step-num">${isDone?'✓':idx+1}</div>
+            <div style="flex:1;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b class="step-title" style="font-size:0.93rem;">${s.title}</b><span class="tag" style="margin:0;">${s.days}</span></div>
+            <ul style="padding-left:16px;margin-top:6px;font-size:0.8rem;color:var(--muted);">${s.items.map(it => `<li>${it}</li>`).join('')}</ul></div>
+          </div>`;
+        }).join('')}
+        <div style="margin-top:10px;text-align:right;"><button class="btn-sm" onclick="resetProcSteps('${proc.id}')">이 공정 초기화</button></div>
+      </div>`;
+  } else if (tab === 'check') {
+    const doneCnt = CHECKLISTS.filter(c => STATE.doneChecks[c.id]).length;
+    body = `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div><b>업로드 · 촬영 마감 사전 체크리스트</b> <span style="font-size:0.82rem;color:#5eead4;font-weight:700;">(${doneCnt}/${CHECKLISTS.length})</span></div>
+        <button class="btn-sm" onclick="STATE.doneChecks={};localStorage.setItem('sam_done_checks','{}');render()">전체 초기화</button>
+      </div>
+      ${CHECKLISTS.map(c => `<label class="check-row"><input type="checkbox" ${STATE.doneChecks[c.id]?'checked':''} onchange="toggleCheck('${c.id}')" /><div><div style="font-size:0.7rem;color:var(--muted);">${c.group}</div><div style="font-size:0.85rem;${STATE.doneChecks[c.id]?'text-decoration:line-through;color:var(--muted);':''}">${c.text}</div></div></label>`).join('')}
+    </div>`;
+  } else {
+    body = `<div class="list-col">${CS_TEMPLATES.map((t, i) => `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <div><b>${t.title}</b> <span class="tag">${t.tag}</span></div>
+        <button class="btn-sm btn-gsam" onclick="copyText(CS_TEMPLATES[${i}].body,'템플릿 문구 복사!')">📋 문구 복사</button>
+      </div>
+      <p style="font-size:0.84rem;color:#d1d5db;background:#121215;padding:12px;border-radius:10px;border:1px solid var(--border);">${t.body}</p>
+    </div>`).join('')}</div>`;
+  }
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${tab==='process'?'active':''}" onclick="STATE.wfTab='process';render()">시리즈 공정 <span class="seg-cnt">${WORKFLOW_PROCESSES.length}</span></button>
+      <button class="seg-btn ${tab==='check'?'active':''}" onclick="STATE.wfTab='check';render()">심의·마감 체크 <span class="seg-cnt">${CHECKLISTS.length}</span></button>
+      <button class="seg-btn ${tab==='cs'?'active':''}" onclick="STATE.wfTab='cs';render()">안내·CS 템플릿 <span class="seg-cnt">${CS_TEMPLATES.length}</span></button>
+    </div>${body}`;
+}
+function toggleStep(k) { STATE.doneSteps[k] = !STATE.doneSteps[k]; localStorage.setItem('sam_done_steps', JSON.stringify(STATE.doneSteps)); render(); }
+function resetProcSteps(pid) { Object.keys(STATE.doneSteps).forEach(k => { if (k.startsWith(pid + '_')) delete STATE.doneSteps[k]; }); localStorage.setItem('sam_done_steps', JSON.stringify(STATE.doneSteps)); render(); }
+function toggleCheck(id) { STATE.doneChecks[id] = !STATE.doneChecks[id]; localStorage.setItem('sam_done_checks', JSON.stringify(STATE.doneChecks)); render(); }
+
+function renderGlossary() {
+  let list = GLOSSARY_DATA.filter(g => {
+    if (STATE.glossTab === 'fav' && !STATE.glossFavs.includes(g.term)) return false;
+    if (STATE.glossTab === 'compare' && !g.compare) return false;
+    if (!['all','fav','compare'].includes(STATE.glossTab) && g.cat !== STATE.glossTab) return false;
+    if (STATE.glossQ && !`${g.term} ${g.en} ${g.ng} ${g.ok} ${g.tip}`.toLowerCase().includes(STATE.glossQ.toLowerCase())) return false;
+    return true;
+  });
+  if (STATE.glossSort === 'ko') list = [...list].sort((a,b) => a.term.localeCompare(b.term, 'ko'));
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.glossTab==='all'?'active':''}" onclick="STATE.glossTab='all';render()">전체 <span class="seg-cnt">${GLOSSARY_DATA.length}</span></button>
+      <button class="seg-btn ${STATE.glossTab==='fav'?'active':''}" onclick="STATE.glossTab='fav';render()">★ 즐겨찾기 <span class="seg-cnt">${STATE.glossFavs.length}</span></button>
+      <button class="seg-btn ${STATE.glossTab==='compare'?'active':''}" onclick="STATE.glossTab='compare';render()">금지 vs 허용</button>
+      <button class="seg-btn ${STATE.glossTab==='의료법·심의'?'active':''}" onclick="STATE.glossTab='의료법·심의';render()">의료법·심의</button>
+      <button class="seg-btn ${STATE.glossTab==='AI·저작권'?'active':''}" onclick="STATE.glossTab='AI·저작권';render()">AI·저작권</button>
+      <button class="seg-btn ${STATE.glossTab==='촬영·Premiere'?'active':''}" onclick="STATE.glossTab='촬영·Premiere';render()">촬영·Premiere</button>
+    </div>
+    <input class="search-input" value="${STATE.glossQ}" oninput="STATE.glossQ=this.value;render()" placeholder="금지어·저작권·촬영 용어 검색 (예: 전문병원, 비급여, 음원, LUFS)..." />
+    <div class="ctrl-row" style="justify-content:flex-end;">
+      <div class="ctrl-group">
+        <button class="${STATE.glossSort==='cat'?'active':''}" onclick="STATE.glossSort='cat';render()">분류순</button>
+        <button class="${STATE.glossSort==='ko'?'active':''}" onclick="STATE.glossSort='ko';render()">가나다</button>
+      </div>
+    </div>
+    <div class="list-col">${list.map(g => {
+      const isFav = STATE.glossFavs.includes(g.term);
+      return `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div><span class="tag" style="margin-bottom:6px;display:inline-block;">${g.cat}</span><div><b style="font-size:1.02rem;">${g.term}</b> <span style="font-size:0.78rem;color:var(--muted);">${g.en}</span></div></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-sm" onclick="copyText('${g.term}: ${g.ok.replace(/'/g,"\\'")}','용어 복사!')">📋</button>
+            <button class="btn-sm" onclick="toggleGlossFav('${g.term}')">${isFav?'★':'☆'}</button>
+          </div>
+        </div>
+        ${g.compare ? `<div class="cmp-grid"><div class="cmp-ng"><b style="color:#fca5a5;">❌ 금지 / 주의</b><div style="margin-top:4px;">${g.ng}</div></div><div class="cmp-ok"><b style="color:#86efac;">✅ 안전 대체 표현</b><div style="margin-top:4px;">${g.ok}</div></div></div>` : `<p style="font-size:0.86rem;color:#d1d5db;margin-top:10px;">${g.ok}</p>`}
+        <div class="tip-box">💡 ${g.tip}</div>
+        <div class="tags"><span style="font-size:0.74rem;color:var(--muted);align-self:center;">함께 보기</span>${g.related.map(r => `<button class="btn-sm" style="padding:3px 8px;font-size:0.72rem;" onclick="STATE.glossQ='${r}';STATE.glossTab='all';render()">${r}</button>`).join('')}</div>
+      </div>`;
+    }).join('')}</div>`;
+}
+function toggleGlossFav(term) { STATE.glossFavs = STATE.glossFavs.includes(term) ? STATE.glossFavs.filter(x => x !== term) : [...STATE.glossFavs, term]; localStorage.setItem('sam_gloss_favs', JSON.stringify(STATE.glossFavs)); render(); }
+
+function renderAI() {
+  const list = AI_PLAYBOOKS.filter(a => {
+    if (STATE.aiTab !== 'all' && a.cat !== STATE.aiTab) return false;
+    if (STATE.aiQ && !`${a.title} ${a.sub} ${a.tags.join(' ')} ${a.prompt}`.toLowerCase().includes(STATE.aiQ.toLowerCase())) return false;
+    return true;
+  });
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.aiTab==='all'?'active':''}" onclick="STATE.aiTab='all';render()">전체 <span class="seg-cnt">${AI_PLAYBOOKS.length}</span></button>
+      <button class="seg-btn ${STATE.aiTab==='AI 영상(SYNC)'?'active':''}" onclick="STATE.aiTab='AI 영상(SYNC)';render()">AI 영상·BGM</button>
+      <button class="seg-btn ${STATE.aiTab==='의료심의 검토'?'active':''}" onclick="STATE.aiTab='의료심의 검토';render()">의료심의</button>
+      <button class="seg-btn ${STATE.aiTab==='카피·GEO'?'active':''}" onclick="STATE.aiTab='카피·GEO';render()">카드뉴스·GEO</button>
+      <button class="seg-btn ${STATE.aiTab==='Premiere Pro'?'active':''}" onclick="STATE.aiTab='Premiere Pro';render()">Premiere Pro</button>
+      <button class="seg-btn ${STATE.aiTab==='자동화'?'active':''}" onclick="STATE.aiTab='자동화';render()">자동화</button>
+    </div>
+    <input class="search-input" value="${STATE.aiQ}" oninput="STATE.aiQ=this.value;render()" placeholder="프롬프트·태그 검색 (예: SYNC, GEO, 카드뉴스, Suno)..." />
+    <div class="list-col">${list.map(a => `<article class="card clickable" onclick="openPromptModal('${a.id}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="tag" style="color:#5eead4;">${a.cat}</span><span style="font-size:0.75rem;color:var(--muted);">${a.date}</span></div>
+      <h3 style="font-size:1.05rem;font-weight:800;">${a.title}</h3>
+      <p style="font-size:0.84rem;color:var(--muted);margin-top:4px;">${a.sub}</p>
+      <div class="tags">${a.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+      <div style="margin-top:12px;font-size:0.76rem;color:var(--amber);font-weight:700;">${a.meta} · 클릭해서 프롬프트 복사 →</div>
+    </article>`).join('')}</div>`;
+}
+
+/* ================= 6. 모달 ================= */
+function openModal(html) { document.getElementById('modal-body').innerHTML = html; document.getElementById('modal-bg').classList.add('open'); }
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+
+function openIconModal(idx) {
+  const ic = ICONS_DATA[idx];
+  const styleLabel = { line: '라인(투명)', circle: '원형 배지', rounded: '라운드 배지' }[STATE.iconStyle];
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div><b style="font-size:1.05rem;">${ic.name}</b> <span style="font-size:0.78rem;color:var(--muted);">${ic.key}</span></div>
+      <button class="btn-sm" onclick="closeModal()">닫기</button>
+    </div>
+    <div style="font-size:0.76rem;color:var(--muted);margin-top:4px;">스타일: ${styleLabel} · 굵기: ${STATE.strokeW} · 컬러: ${STATE.iconColor}</div>
+    <div class="checker-box">${buildIconSvg(ic, { size: 112 })}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button class="btn-sm btn-anyang" style="justify-content:center;padding:11px;" onclick="downloadIconPng(${idx},1024)">⬇ PNG 1024px (4K·프리미어)</button>
+      <button class="btn-sm btn-gsam" style="justify-content:center;padding:11px;" onclick="downloadIconPng(${idx},512)">⬇ PNG 512px (쇼츠·카드뉴스)</button>
+      <button class="btn-sm" style="justify-content:center;padding:10px;" onclick="downloadIconSvg(${idx})">⬇ SVG 파일 (PS·미리캔버스)</button>
+      <button class="btn-sm" style="justify-content:center;padding:10px;" onclick="copyText(buildIconSvg(ICONS_DATA[${idx}],{size:48}),'SVG 코드 복사!')">📋 SVG 코드 복사</button>
+    </div>`);
+}
+
+function openPromptModal(id) {
+  const a = AI_PLAYBOOKS.find(x => x.id === id);
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:1.05rem;">${a.title}</b><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <p style="font-size:0.82rem;color:var(--muted);margin-top:4px;">${a.sub}</p>
+    <pre class="prompt-code" id="modal-prompt-txt">${a.prompt}</pre>
+    <button class="btn-sm btn-gsam" style="width:100%;justify-content:center;padding:11px;" onclick="copyText(document.getElementById('modal-prompt-txt').textContent,'프롬프트가 복사되었어요!')">📋 프롬프트 전체 복사</button>`);
+}
+
+function openSearchModal() {
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><b>허브 통합 검색</b><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <input class="search-input" id="global-q" placeholder="아이콘, 심혈관, 금지어, GEO, 프롬프트 검색..." oninput="runGlobalSearch(this.value)" autofocus />
+    <div id="global-res" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;"></div>`);
+}
+function runGlobalSearch(q) {
+  const el = document.getElementById('global-res');
+  if (!q.trim()) { el.innerHTML = ''; return; }
+  const lq = q.toLowerCase();
+  const hits = [
+    ...ICONS_DATA.map((ic, idx) => ({ ...ic, idx })).filter(ic => `${ic.name} ${ic.key} ${ic.tags}`.toLowerCase().includes(lq)).map(ic => ({ t: `🎛️ [아이콘] ${ic.name}`, sub: ic.tags, act: `closeModal();go('assets','icons');openIconModal(${ic.idx})` })),
+    ...GLOSSARY_DATA.filter(g => `${g.term} ${g.ng} ${g.ok} ${g.tip}`.toLowerCase().includes(lq)).map(g => ({ t: `📖 [심의·용어] ${g.term}`, sub: g.ok, act: `closeModal();STATE.glossQ='${g.term}';go('glossary')` })),
+    ...AI_PLAYBOOKS.filter(a => `${a.title} ${a.sub} ${a.prompt}`.toLowerCase().includes(lq)).map(a => ({ t: `✨ [AI] ${a.title}`, sub: a.sub, act: `closeModal();go('ai');openPromptModal('${a.id}')` })),
+    ...CS_TEMPLATES.filter(c => `${c.title} ${c.body}`.toLowerCase().includes(lq)).map(c => ({ t: `📋 [템플릿] ${c.title}`, sub: c.tag, act: `closeModal();go('workflow','cs')` }))
+  ];
+  el.innerHTML = hits.length
+    ? hits.map(h => `<div class="card clickable" style="padding:12px;" onclick="${h.act}"><b>${h.t}</b><div style="font-size:0.78rem;color:var(--muted);">${h.sub}</div></div>`).join('')
+    : '<div style="font-size:0.84rem;color:var(--muted);padding:12px;">검색 결과가 없습니다.</div>';
+}
+
+function openAlertModal() {
+  const badge = st => st === 'live' ? '<span style="color:#4ade80;">● 연동됨</span>' : st === 'error' ? '<span style="color:#f87171;">● 오류</span>' : '<span style="color:#fbbf24;">● 샘플(URL 미입력)</span>';
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <b>🔔 자동 업데이트 파이프라인 현황</b>
+      <button class="btn-sm" onclick="closeModal()">닫기</button>
+    </div>
+    <div class="list-col">
+      <div class="card" style="padding:13px;"><div style="display:flex;justify-content:space-between;"><b>01_Schedule (촬영·LIVE 일정)</b>${badge(FEED_STATUS.schedule)}</div><p style="font-size:0.78rem;color:var(--muted);margin-top:4px;">매일 07:00 Google Calendar → 시트 동기화 → 대시보드 상단 위젯</p></div>
+      <div class="card" style="padding:13px;"><div style="display:flex;justify-content:space-between;"><b>02_Review_Alert (부정 리뷰)</b>${badge(FEED_STATUS.reviews)}</div><p style="font-size:0.78rem;color:var(--muted);margin-top:4px;">매주 월 08:30 모니터링 → DRAFT 검토 후 LIVE 전환 시 자동 노출</p></div>
+      <div class="card" style="padding:13px;"><div style="display:flex;justify-content:space-between;"><b>03_AI_News (Premiere·AI)</b>${badge(FEED_STATUS.insights)}</div><p style="font-size:0.78rem;color:var(--muted);margin-top:4px;">매주 수 08:30 Premiere Pro·AI 영상·의료법 공지 자동 수집</p></div>
+      <div class="card" style="padding:13px;"><div style="display:flex;justify-content:space-between;"><b>04_Compliance_Log (심의 사례)</b>${badge(FEED_STATUS.glossary)}</div><p style="font-size:0.78rem;color:var(--muted);margin-top:4px;">신규 금지어·반려 사례 행 추가 시 심의 사전에 자동 반영</p></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+      <span style="font-size:0.75rem;color:var(--muted);">최근 확인: ${FEED_STATUS.lastSync || '대기 중'}</span>
+      <button class="btn-sm btn-gsam" onclick="loadAutoFeeds(true);closeModal()">🔄 지금 동기화</button>
+    </div>`);
+}
+</script>
+</body>
+</html>
