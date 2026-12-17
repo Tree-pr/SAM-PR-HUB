@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>샘병원 홍보팀 실무 허브 v2.1</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #111113;
+      --surface: #1a1a1e;
+      --surface-2: #232329;
+      --border: #2c2c34;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --pink: #ec4899;
+      --blue: #3b82f6;
+      --teal: #14b8a6;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --green: #22c55e;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5;
+      padding-bottom: 92px; -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font-family: inherit; }
+
+    /* PIN Gate */
+    #pin-gate {
+      position: fixed; inset: 0; z-index: 9999; background: var(--bg);
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .pin-card {
+      width: 100%; max-width: 340px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 22px; padding: 32px 24px; text-align: center;
+    }
+    .pin-card h1 { font-size: 1.2rem; margin-bottom: 6px; }
+    .pin-card p { font-size: 0.84rem; color: var(--muted); margin-bottom: 20px; }
+    .pin-card input {
+      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 1.1rem; text-align: center;
+      letter-spacing: 0.35em; margin-bottom: 12px; outline: none;
+    }
+    .pin-card input:focus { border-color: var(--pink); }
+    .pin-card button {
+      width: 100%; padding: 12px; border-radius: 12px; border: none;
+      background: var(--pink); color: #fff; font-weight: 700; cursor: pointer;
+    }
+    .pin-err { color: var(--red); font-size: 0.8rem; margin-top: 8px; min-height: 18px; }
+    .pin-hint { font-size: 0.72rem; color: var(--muted); margin-top: 14px; }
+
+    /* App Layout */
+    #app { max-width: 980px; margin: 0 auto; padding: 18px 18px 24px; display: none; }
+
+    /* Topbar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 22px; position: sticky; top: 0; z-index: 50;
+      background: rgba(17,17,19,0.88); backdrop-filter: blur(12px);
+      padding: 10px 0;
+    }
+    .page-title { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; position: relative;
+    }
+    .icon-btn:hover { background: var(--surface-2); }
+    .badge-num {
+      position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px;
+      border-radius: 999px; background: var(--pink); color: #fff;
+      font-size: 0.68rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      padding: 0 4px;
+    }
+
+    /* Pill Tabs & Controls */
+    .seg-bar {
+      display: flex; gap: 6px; overflow-x: auto; padding: 5px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; margin-bottom: 14px; scrollbar-width: none;
+    }
+    .seg-bar::-webkit-scrollbar { display: none; }
+    .seg-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 7px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .seg-btn.active { background: var(--text); color: var(--bg); }
+    .seg-cnt { font-size: 0.72rem; opacity: 0.65; }
+
+    .ctrl-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px;
+    }
+    .ctrl-group {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+      font-size: 0.76rem; color: var(--muted);
+    }
+    .ctrl-group button {
+      border: none; background: transparent; color: var(--muted); padding: 4px 9px;
+      border-radius: 999px; font-size: 0.75rem; cursor: pointer; font-weight: 600;
+    }
+    .ctrl-group button.active { background: var(--text); color: var(--bg); }
+    .color-dot {
+      width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0 !important;
+    }
+    .color-dot.active { border-color: #fff; transform: scale(1.12); }
+    .search-input {
+      width: 100%; padding: 11px 16px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-size: 0.86rem; outline: none; margin-bottom: 14px;
+    }
+    .search-input:focus { border-color: var(--pink); }
+
+    /* Cards & Grids */
+    .sec-head { margin: 26px 0 12px; display: flex; align-items: baseline; justify-content: space-between; }
+    .sec-head h3 { font-size: 1rem; font-weight: 700; }
+    .sec-head span { font-size: 0.78rem; color: var(--muted); margin-left: 8px; font-weight: 400; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; }
+    .grid-tight { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+    .list-col { display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; transition: 0.15s;
+    }
+    .card.clickable { cursor: pointer; }
+    .card.clickable:hover { background: var(--surface-2); border-color: #3f3f4c; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .tag { font-size: 0.72rem; padding: 3px 9px; border-radius: 8px; background: #26262e; color: #d1d5db; }
+    .btn-sm {
+      padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 0.76rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-sm:hover { border-color: #525260; }
+    .btn-pink { background: rgba(236,72,153,0.16); color: #f472b6; border-color: rgba(236,72,153,0.35); }
+    .btn-teal { background: rgba(20,184,166,0.16); color: #5eead4; border-color: rgba(20,184,166,0.35); }
+
+    /* Checkerboard for Transparent Icon Preview */
+    .checker-box {
+      border-radius: 16px; padding: 28px; display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--border); margin: 14px 0;
+      background-color: #18181c;
+      background-image: linear-gradient(45deg, #24242b 25%, transparent 25%),
+        linear-gradient(-45deg, #24242b 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #24242b 75%),
+        linear-gradient(-45deg, transparent 75%, #24242b 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+
+    /* Dashboard Mini Previews */
+    .mini-preview {
+      background: #141417; border: 1px solid #25252d; border-radius: 12px;
+      padding: 14px; margin-bottom: 14px; min-height: 78px;
+      display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+    }
+
+    /* Font Studio */
+    .font-box {
+      padding: 18px; border-radius: 14px; margin: 12px 0; border: 1px solid var(--border);
+      transition: 0.15s; word-break: keep-all;
+    }
+    .bg-dark { background: #121215; color: #f3f4f6; }
+    .bg-light { background: #f8fafc; color: #0f172a; }
+    .bg-thumb { background: linear-gradient(135deg, #1e3a8a, #0f172a); color: #fde047; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+    .weight-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .weight-pills button {
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      padding: 4px 8px; border-radius: 8px; font-size: 0.76rem; cursor: pointer;
+    }
+    .weight-pills button.active { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .compare-tray {
+      background: #1f1b24; border: 1px solid rgba(236,72,153,0.4); border-radius: var(--radius);
+      padding: 16px; margin-bottom: 16px;
+    }
+
+    /* Reference Magazine Card */
+    .mag-banner {
+      border-radius: 14px; padding: 20px; margin-bottom: 14px;
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 128px;
+    }
+    .mag-badge {
+      align-self: flex-start; font-size: 0.68rem; font-weight: 700;
+      padding: 3px 9px; border-radius: 6px; background: rgba(0,0,0,0.45); color: #fff;
+    }
+
+    /* Workflow Steps & Checklist */
+    .goal-box {
+      background: rgba(236,72,153,0.1); border: 1px solid rgba(236,72,153,0.28);
+      color: #f9a8d4; border-radius: 12px; padding: 12px 14px; font-size: 0.84rem; margin: 14px 0;
+    }
+    .step-item {
+      display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--border); cursor: pointer;
+    }
+    .step-num {
+      width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+      border: 1.5px solid var(--pink); color: var(--pink); font-weight: 700; font-size: 0.82rem;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .step-item.done .step-num { background: var(--green); border-color: var(--green); color: #052e16; }
+    .step-item.done .step-title { text-decoration: line-through; color: var(--muted); }
+    .check-row {
+      display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
+      border-radius: 12px; background: #141418; margin-bottom: 8px; cursor: pointer;
+    }
+    .check-row input { margin-top: 4px; accent-color: var(--pink); width: 16px; height: 16px; }
+
+    /* Glossary Compare Box */
+    .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .cmp-ng { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); padding: 10px; border-radius: 10px; font-size: 0.8rem; }
+    .cmp-ok { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); padding: 10px; border-radius: 10px; font-size: 0.8rem; }
+    .tip-box {
+      background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25);
+      color: #93c5fd; padding: 9px 12px; border-radius: 10px; font-size: 0.8rem; margin-top: 10px;
+    }
+
+    /* Bottom Dock & FAB */
+    .dock {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
+      background: rgba(18,18,22,0.94); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: center; gap: 4px; padding: 8px 8px 12px; overflow-x: auto;
+    }
+    .dock button {
+      border: none; background: transparent; color: var(--muted);
+      padding: 8px 12px; border-radius: 12px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 0.68rem; font-weight: 600; min-width: 58px; white-space: nowrap;
+    }
+    .dock button.active { color: var(--pink); background: rgba(236,72,153,0.12); }
+    .fab-top {
+      position: fixed; right: 18px; bottom: 78px; z-index: 65;
+      width: 44px; height: 44px; border-radius: 50%; border: none;
+      background: var(--pink); color: #fff; font-size: 1.1rem; font-weight: 700;
+      cursor: pointer; box-shadow: 0 6px 20px rgba(236,72,153,0.4);
+    }
+
+    /* Modal & Toast */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.72);
+      display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 560px; max-height: 86vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 22px;
+    }
+    pre.prompt-code {
+      background: #111114; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-size: 0.8rem; white-space: pre-wrap; color: #e5e7eb;
+      margin: 12px 0; line-height: 1.6;
+    }
+    .toast {
+      position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
+      background: #fff; color: #111; padding: 9px 18px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 700; z-index: 999; opacity: 0; pointer-events: none;
+      transition: opacity 0.2s; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 560px) { .cmp-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<!-- 1차 PIN 게이트 -->
+<div id="pin-gate">
+  <div class="pin-card">
+    <h1>샘병원 홍보팀 실무 허브</h1>
+    <p>안양샘 · 지샘 · 더샘병원 내부 전용</p>
+    <input type="password" id="pin-input" maxlength="8" placeholder="••••" autocomplete="off" />
+    <button onclick="unlock()">입장하기</button>
+    <div class="pin-err" id="pin-err"></div>
+    <div class="pin-hint">테스트 PIN: 0000 · 운영 시 Cloudflare Access 병행 권장</div>
+  </div>
+</div>
+
+<!-- 메인 앱 -->
+<div id="app">
+  <header class="topbar">
+    <div class="page-title" id="topbar-title">대시보드</div>
+    <div style="display:flex; gap:8px;">
+      <button class="icon-btn" title="통합 검색" onclick="openSearchModal()">🔍</button>
+      <button class="icon-btn" title="자동 리포트 알림" onclick="openAlertModal()">
+        🔔<span class="badge-num" id="alert-badge">2</span>
+      </button>
+    </div>
+  </header>
+  <main id="view-root"></main>
+</div>
+
+<button class="fab-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="맨 위로">↑</button>
+
+<nav class="dock" id="dock">
+  <button data-page="home" class="active" onclick="go('home')"><span>🏠</span><span>대시보드</span></button>
+  <button data-page="assets" onclick="go('assets')"><span>🎛️</span><span>아이콘·프리셋</span></button>
+  <button data-page="fonts" onclick="go('fonts')"><span>Tt</span><span>폰트</span></button>
+  <button data-page="refs" onclick="go('refs')"><span>🔖</span><span>레퍼런스</span></button>
+  <button data-page="workflow" onclick="go('workflow')"><span>🔀</span><span>작업 흐름</span></button>
+  <button data-page="glossary" onclick="go('glossary')"><span>📖</span><span>심의·용어</span></button>
+  <button data-page="ai" onclick="go('ai')"><span>✨</span><span>AI 활용</span></button>
+</nav>
+
+<!-- 통합 모달 -->
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box" id="modal-body"></div>
+</div>
+<div class="toast" id="toast">복사되었어요!</div>
+
+<script>
+/* ================= 0. Google Sheets 자동 업데이트 설정 ================= */
+const AUTO_FEEDS = { reviewsCsvUrl: '', insightsCsvUrl: '' };
+
+/* ================= 1. PIN & 상태 ================= */
+const TEMP_PIN = '0000';
+const STATE = {
+  page: 'home', homeView: 'grid',
+  // Assets & 36 Custom Icons
+  assetTab: 'icons', iconCat: 'all', iconStyle: 'line', iconQ: '',
+  strokeW: 1.75, iconSize: 32, iconColor: '#f3f4f6', assetDensity: 'large',
+  // Fonts
+  fontTab: 'all', fontQ: '', fontText: '팔꿈치 보조기, 아픈 곳에 차면 틀립니다! 0123 Ag',
+  fontSize: 24, fontWeight: 600, fontBg: 'bg-dark', fontPreviewOpen: true,
+  fontFavs: JSON.parse(localStorage.getItem('sam_font_favs') || '[]'), fontCompare: [],
+  // Refs / Workflow / Glossary / AI
+  refTab: 'all', wfTab: 'process',
+  doneSteps: JSON.parse(localStorage.getItem('sam_done_steps') || '{}'),
+  doneChecks: JSON.parse(localStorage.getItem('sam_done_checks') || '{}'),
+  glossTab: 'all', glossQ: '', glossSort: 'cat',
+  glossFavs: JSON.parse(localStorage.getItem('sam_gloss_favs') || '[]'),
+  aiTab: 'all', aiQ: ''
+};
+
+function unlock() {
+  if (document.getElementById('pin-input').value.trim() === TEMP_PIN) {
+    sessionStorage.setItem('sam_v2_auth', '1');
+    document.getElementById('pin-gate').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    render(); loadAutoFeeds();
+  } else {
+    document.getElementById('pin-err').textContent = 'PIN이 일치하지 않습니다.';
+  }
+}
+document.getElementById('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+if (sessionStorage.getItem('sam_v2_auth') === '1') {
+  document.getElementById('pin-gate').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  setTimeout(() => { render(); loadAutoFeeds(); }, 0);
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.remove('show'), 1900);
+}
+function copyText(text, label = '복사되었어요!') {
+  navigator.clipboard.writeText(text).then(() => toast(label));
+}
+function go(page) {
+  STATE.page = page;
+  document.querySelectorAll('#dock button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+  const titles = {
+    home: '대시보드', assets: '아이콘 36종 · 촬영 프리셋', fonts: '자막 · 브랜드 폰트',
+    refs: '레퍼런스 · 자동 인사이트', workflow: '작업 흐름 · 심의 체크',
+    glossary: '의료심의 · 제작 용어', ai: 'AI · 자동화 플레이북'
+  };
+  document.getElementById('topbar-title').textContent = titles[page];
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  render();
+}
+
+/* ================= 2. 커스텀 벡터 아이콘 36종 (24x24 그리드) ================= */
+const ICONS_DATA = [
+  // 1) 의료·진료 (12)
+  // [추가] 심혈관 · 소화기내시경 진료과 (4종)
+  { cat: 'medical', name: '심혈관·심전도', key: 'cardio-ecg', tags: '심혈관 심장내과 부정맥 협심증 심전도', path: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M5 12h3l2-5 3 10 2-5h4"/>' },
+  { cat: 'medical', name: '심혈관·혈관', key: 'blood-vessel', tags: '심혈관 혈관 스텐트 동맥경화 순환기', path: '<path d="M4 5c4 0 6 3 6 7s2 7 6 7h4"/><path d="M4 11c2 0 3 1 3 3s1 5 5 5"/><path d="M10 9c2-2 4-4 10-4"/><circle cx="13" cy="13" r="1.5"/>' },
+  { cat: 'medical', name: '소화기·위장', key: 'stomach', tags: '소화기내과 위염 역류성식도염 위장 소화', path: '<path d="M12 3v3c4.5 0 7.5 3 7.5 7 0 4.2-3.2 7-7.5 7-2.2 0-3.8-.7-5-2-.6.8-1 1.8-1 3"/><path d="M9 3v5c0 2.5 2 3.5 2 5 0 1.2-1.2 2-2.5 2-2.5 0-4.5 1.8-4.5 6"/>' },
+  { cat: 'medical', name: '소화기내시경', key: 'endoscope', tags: '소화기내시경 위내시경 대장내시경 용종 검진', path: '<rect x="3" y="3" width="5" height="7" rx="1.5"/><circle cx="5.5" cy="6.5" r="1"/><path d="M5.5 10v5a5 5 0 0 0 10 0v-5a2.5 2.5 0 0 1 2.5-2.5"/><circle cx="19.5" cy="7.5" r="1.8"/><path d="M21 4.5 22.5 3M22 7.5h1.5M21 10.5 22.5 12"/>' },
+
+  { cat: 'medical', name: '병원 십자', key: 'hospital', tags: '병원 건물 의료', path: '<path d="M12 6v4m-2-2h4"/><path d="M4 21V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15"/><path d="M2 21h20"/><path d="M9 21v-5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v5"/>' },
+  { cat: 'medical', name: '청진기', key: 'stethoscope', tags: '의사 진료 진찰', path: '<path d="M4 3v5a4 4 0 0 0 8 0V3"/><path d="M8 12v3a5 5 0 0 0 10 0v-2"/><circle cx="18" cy="11" r="2"/><path d="M3 3h2m6 0h2"/>' },
+  { cat: 'medical', name: '주사기', key: 'syringe', tags: '예방접종 시술 주사 PRP', path: '<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>' },
+  { cat: 'medical', name: '알약·복약', key: 'pill', tags: '처방 약물 복용', path: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>' },
+  { cat: 'medical', name: '심장·맥박', key: 'heart-pulse', tags: '심혈관 순환기 건강', path: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.2 12H9l1-2 2 5 2-6 1.5 3H21"/>' },
+  { cat: 'medical', name: '진료 차트', key: 'clipboard-med', tags: '검진 기록 문진표 물어보샘', path: '<rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 2h6v4H9z"/><path d="M12 11v6m-3-3h6"/>' },
+  { cat: 'medical', name: '뼈·정형외과', key: 'bone', tags: '관절 팔꿈치 어깨 무릎 정형외과', path: '<path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>' },
+  { cat: 'medical', name: '통증 포인트', key: 'pain-point', tags: '염증 통증 자극 부위', path: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.9 4.9l2.8 2.8m8.6 8.6 2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/>' },
+  { cat: 'medical', name: '체온계', key: 'thermometer', tags: '발열 독감 감기 체온', path: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/><circle cx="12" cy="17" r="1"/>' },
+  { cat: 'medical', name: '응급·구급', key: 'ambulance', tags: '응급실 구급차 119', path: '<path d="M10 10H6m2-2v4"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M14 8h4l3 4v5a1 1 0 0 1-1 1h-1"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M9 18h6"/>' },
+  { cat: 'medical', name: '검사·현미경', key: 'microscope', tags: '병리 혈액 정밀검사 암', path: '<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>' },
+  { cat: 'medical', name: '의료 안전', key: 'med-shield', tags: '예방 면역 안심 심의', path: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v6m-3-3h6"/>' },
+  // 2) 건강·생활 (8)
+  { cat: 'wellness', name: '척추·바른자세', key: 'spine', tags: '허리 목 디스크 자세', path: '<circle cx="12" cy="4" r="2"/><path d="M9 9h6m-5 4h4m-5 4h6m-4 4h2"/><path d="M12 6v15"/>' },
+  { cat: 'wellness', name: '찜질·수분', key: 'droplet', tags: '온찜질 냉찜질 물 수분', path: '<path d="M12 2.7 5.6 9.1a8 8 0 1 0 12.8 0Z"/><path d="M9.5 14.5a3 3 0 0 0 3 3"/>' },
+  { cat: 'wellness', name: '스트레칭·운동', key: 'activity', tags: '재활 운동 체조', path: '<circle cx="12" cy="4" r="2"/><path d="m7 9 5 2 5-2"/><path d="M12 11v5"/><path d="m9 21 3-5 3 5"/>' },
+  { cat: 'wellness', name: '수면·회복', key: 'sleep', tags: '휴식 잠 불면증', path: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M18 4h3l-3 3h3"/>' },
+  { cat: 'wellness', name: '건강 식단', key: 'nutrition', tags: '영양 음식 당뇨 식이', path: '<path d="M12 20.9c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.2A4.9 4.9 0 0 0 17 5c-2.2 0-3.2 1.4-5 1.4S9.2 5 7 5a4.9 4.9 0 0 0-5 4.8C2 14 5 22 8 22c1.25 0 2.5-1.1 4-1.1Z"/><path d="M12 5c0-2 1.5-3 3-3"/>' },
+  { cat: 'wellness', name: '감염예방·청결', key: 'hygiene', tags: '손씻기 위생 소독', path: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>' },
+  { cat: 'wellness', name: '눈·시력', key: 'eye', tags: '안과 백내장 건조증', path: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' },
+  { cat: 'wellness', name: '호흡·폐', key: 'lungs', tags: '호흡기 천식 폐렴 미세먼지', path: '<path d="M12 3v9"/><path d="M12 9 8 11c-3 1.5-5 4.5-5 7.5A2.5 2.5 0 0 0 5.5 21H9a2 2 0 0 0 2-2v-7"/><path d="m12 9 4 2c3 1.5 5 4.5 5 7.5a2.5 2.5 0 0 1-2.5 2.5H15a2 2 0 0 1-2-2v-7"/>' },
+  // 3) 영상·유튜브·자막 (10)
+  { cat: 'video', name: '재생·영상', key: 'play', tags: '유튜브 플레이 썸네일', path: '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>' },
+  { cat: 'video', name: '구독·알림', key: 'bell', tags: '유튜브 알림설정 종', path: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>' },
+  { cat: 'video', name: '추천·좋아요', key: 'thumb-up', tags: '좋아요 엄지 긍정', path: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>' },
+  { cat: 'video', name: '인터뷰 마이크', key: 'mic', tags: '워크토크 오디오 인터뷰', path: '<rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/>' },
+  { cat: 'video', name: '촬영 카메라', key: 'video-cam', tags: '영상 촬영 스튜디오', path: '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>' },
+  { cat: 'video', name: 'LIVE 방송', key: 'live', tags: '닥터샘톡톡 생방송 라이브', path: '<circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>' },
+  { cat: 'video', name: '주의·경고', key: 'alert-tri', tags: '위험 주의사항 오해', path: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>' },
+  { cat: 'video', name: '올바른 방법 O', key: 'check-circle', tags: '정답 체크 권장', path: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>' },
+  { cat: 'video', name: '잘못된 습관 X', key: 'x-circle', tags: '금지 틀림 오답', path: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>' },
+  { cat: 'video', name: '핵심 팁·꿀팁', key: 'tip-bulb', tags: '포인트 아이디어 비결', path: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>' },
+  // 4) 병원 안내·심의 (6)
+  { cat: 'guide', name: '진료예약', key: 'calendar', tags: '일정 예약 달력', path: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
+  { cat: 'guide', name: '진료시간', key: 'clock', tags: '운영시간 토요일 외래', path: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
+  { cat: 'guide', name: '오시는 길', key: 'map-pin', tags: '위치 지도 안양 군포', path: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>' },
+  { cat: 'guide', name: '전화상담', key: 'phone', tags: '대표번호 콜센터 문의', path: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/>' },
+  { cat: 'guide', name: '주차안내', key: 'parking', tags: '주차장 차량 방문', path: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>' },
+  { cat: 'guide', name: 'AI 연출 표기', key: 'ai-sparkle', tags: 'AI기본법 생성형 워터마크', path: '<path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/>' }
+];
+
+const ICON_COLORS = [
+  ['#f3f4f6', '화이트'], ['#1D4ED8', '안양샘'], ['#0D9488', '지샘'], ['#14B8A6', '더샘'],
+  ['#FACC15', '강조'], ['#EF4444', '경고'], ['#22C55E', '정답']
+];
+
+const PRESETS_DATA = [
+  { title: '스튜디오 의료진 프로필 사진', cat: 'Sony A7M4 + 포맥스 E400', spec: '1/160s · f/5~5.6 · ISO 200~250 · 4300K · PP2', note: '인물 피부톤 안정화 표준값 · 촬영 후 건조함 40~50% 보관' },
+  { title: '스튜디오 유튜브·물어보샘 영상', cat: 'Sony A7M4 2대 + 포르자 150B', spec: '4200K · 60fps (1/125s) · PP11 (S-Cinetone)', note: '멀티캠 화이트밸런스 통일 · Premiere Rec.709 직행' },
+  { title: '현장 워크토크 숏폼 원맨 촬영', cat: 'DJI OSMO Pocket 4 + DJI MIC MINI', spec: '9:16 세로 또는 4K 크롭 세이프 · 48kHz 24bit 오디오', note: '상/하단 자막 UI 안전 영역 확보 후 프레이밍' },
+  { title: '유튜브 커뮤니티 카드뉴스 4장 규격', cat: '1:1 (1080×1080px) · 미리캔버스/PS', spec: '표지(후킹) → 핵심 1 → 핵심 2 → 실천/진료안내 마무리', note: '4장 고정댓글 영상 유도 및 번호 선택 댓글 유도 문구 제외 원칙' }
+];
+
+const BRAND_COLORS = [
+  { name: '안양샘 Trust Blue', hex: '#1D4ED8', use: '신뢰·의료진 배지·메인 버튼' },
+  { name: '지샘 Healing Teal', hex: '#0D9488', use: '암·통합치료·회복 톤앤매너' },
+  { name: '더샘 2027 Aqua', hex: '#14B8A6', use: '2027.11 더샘병원 리브랜딩 시안' },
+  { name: '주의/강조 Point', hex: '#FACC15', use: '쇼츠 썸네일 핵심 키워드 하이라이트' }
+];
+
+const FONTS_DATA = [
+  { id: 'pretendard', name: 'Pretendard', ko: '프리텐다드', cat: '고딕·자막', family: "'Pretendard', sans-serif", license: 'OFL (유튜브·인쇄·상업 무료)', weights: [100,200,300,400,500,600,700,800,900], use: '자막 본문 · 카드뉴스 본문 · 웹 UI 표준' },
+  { id: 'ibm', name: 'IBM Plex Sans KR', ko: 'IBM 플렉스 산스', cat: '고딕·자막', family: "'IBM Plex Sans KR', sans-serif", license: 'OFL (상업 무료)', weights: [400,500,700], use: '의료 정보 도표 · 신뢰감 있는 안내문' },
+  { id: 'notoserif', name: 'Noto Serif KR', ko: '본명조', cat: '명조·감성', family: "'Noto Serif KR', serif", license: 'OFL (상업 무료)', weights: [400,700], use: '병원 브랜드 필름 · 인터뷰 감성 인용구' },
+  { id: 'blackhan', name: 'Black Han Sans', ko: '검은고딕', cat: '타이틀·썸네일', family: "'Black Han Sans', sans-serif", license: 'OFL (상업 무료)', weights: [400], use: '유튜브 썸네일 · 쇼츠 초반 3초 후킹 헤드라인' }
+];
+
+let REFS_DATA = [
+  { type: 'insight', date: '2026.12 (수 08:30 자동)', title: 'Premiere Pro AI 편집 · 숏폼 3초 후킹 트렌드', summary: '초반 3초 내 통증/오해 직격 문구 + 전문의 실사 + 상단 고정 배지 조합이 의료 정보 완시율을 높입니다.', bullets: ['자막 하단 UI 영역(20%) 비워두기', '물어보샘/워크토크 2일 간격 업로드 호흡 유지'], tags: ['#PremierePro', '#쇼츠트렌드', '#자동수집'], grad: 'linear-gradient(135deg,#0f766e,#1e3a8a)' },
+  { type: 'review', date: '2026.12 (월 08:30 자동)', title: '[안양샘병원] 주간 부정 리뷰 요약 & 대응 포인트', summary: '대기 시간 안내 및 주차 동선 관련 리뷰가 반복될 경우, 사실 확인 후 감정 배제·개선 의지 중심의 1차 답변을 적용합니다.', bullets: ['환자 개인정보/진료 내역 댓글 언급 절대 금지', '민원 반복 키워드는 원내 CS팀 공유'], tags: ['#부정리뷰', '#평판관리', '#월요리포트'], grad: 'linear-gradient(135deg,#9f1239,#3b0764)' },
+  { type: 'recipe', date: '2026.12', title: '물어보샘 쇼츠 상하단 레이아웃 스타일 레시피', summary: '상단: [안양샘병원 물어보샘 | 진료과] 배지 + 2줄 후킹 타이틀 / 중앙: 16:9→9:16 크롭 영상 / 하단: 핵심 요약 자막.', bullets: ['상업용 무료 폰트만 사용(저작권 클린)', 'AI 보조 시각 자료 삽입 시 우측 상단 AI 표기 점검'], tags: ['#물어보샘', '#스타일레시피', '#쇼츠'], grad: 'linear-gradient(135deg,#1d4ed8,#312e81)' }
+];
+
+const WORKFLOW_PROCESSES = [
+  {
+    id: 'p_shorts', title: '물어보샘 · 쇼츠 제작 프로세스', desc: '기획부터 의료심의·업로드까지 — 6단계 표준 공정', duration: '총 5~7일',
+    goal: '매번 머리로 기억하지 않고, 촬영·편집(김예훤 사원 협업)·의료심의 누락을 원천 차단한다.',
+    steps: [
+      { title: '주제 선정 · 의료진 사전 질문지 전달', days: '1일', items: ['계절 질환·환자 다빈도 질문 기반 기획', '의료진용 핵심 포인트 & 진행자 질문지 정리 전달'] },
+      { title: '스튜디오 세팅 · 촬영', days: '0.5일', items: ['4200K / 60fps / PP11 세팅 확인', '초상권·출연 동의 여부 체크 및 오디오 레벨 모니터링'] },
+      { title: '1차 컷편집 · 자막·AI 시각자료 삽입', days: '2일', items: ['Premiere Pro 프로젝트 폴더 규칙 준수', 'Envato·생성형 AI 컷 삽입 시 AI기본법 표기 체크'] },
+      { title: '의료법 제56조·제57조 1차 사전 검수', days: '0.5일', items: ['최고·최초·완치·100% 등 금지어 전수 점검', '의료진 감수(의학적 사실·오타·단위 확인)'] },
+      { title: '썸네일 · 유튜브 설명란·챕터 작성', days: '0.5일', items: ['상업 무료 폰트 확인, 크롭 세이프 확인', '의료광고 심의 대상 여부 최종 확인'] },
+      { title: '업로드 · 아카이브 기록', days: '0.5일', items: ['2일 간격 발행 스케줄 반영', '원본 프로젝트 백업 및 성과 로그 기록'] }
+    ]
+  }
+];
+
+const CHECKLISTS = [
+  { id: 'c1', group: '업로드 전 의료법·AI기본법 1차 검수', text: '최고·최초·유일·완치·부작용 없음·100% 등 과장/보증 표현이 없는가?' },
+  { id: 'c2', group: '업로드 전 의료법·AI기본법 1차 검수', text: '치료 전·후 비교 사진이나 환자 후기성 체험담이 무분별하게 노출되지 않았는가?' },
+  { id: 'c3', group: '업로드 전 의료법·AI기본법 1차 검수', text: '생성형 AI 이미지·영상(Flow/Kling 등) 사용 구간에 AI 생성물 표기가 되어 있는가?' },
+  { id: 'c4', group: '업로드 전 의료법·AI기본법 1차 검수', text: '사용된 BGM·음원·폰트·스톡 소스가 상업적·유튜브 송출 라이선스 범위 내인가?' },
+  { id: 'c5', group: '촬영 후 장비·보안 마감 체크', text: '환자/보호자 얼굴·차트·병원 내부 개인정보가 배경에 찍히지 않았는가?' },
+  { id: 'c6', group: '촬영 후 장비·보안 마감 체크', text: 'A7M4 바디·렌즈 분리 후 전자 건조함(습도 40~50%) 보관 및 SD카드 이중 백업 완료?' }
+];
+
+const CS_TEMPLATES = [
+  { title: '부정 리뷰 1차 안전 답변 (대기시간·응대 불만)', tag: '의료법·개인정보 안전', body: '안녕하세요, 안양샘병원입니다. 방문 시 대기 및 안내 과정에서 불편을 드려 진심으로 죄송합니다. 남겨주신 소중한 의견은 관련 부서에 즉시 전달하여 진료 안내와 응대 절차를 세심히 점검하고 개선하겠습니다. 추가 확인이 필요하신 경우 병원 대표번호 또는 고객상담실로 연락 주시면 정성껏 안내해 드리겠습니다.' },
+  { title: '의료진 촬영 섭외 · 사전 안내 문자', tag: '내부 협조', body: '과장님 안녕하세요, 홍보팀 이정엽 계장입니다. [시리즈명] 촬영 관련하여 사전 질문지 공유드립니다. 대본을 외우실 필요 없이 편하게 진료실 설명하듯 말씀해 주시면 편집에서 깔끔하게 정리해 드리겠습니다. 촬영 일시: [일시/장소] / 예상 소요시간: 약 30분입니다.' },
+  { title: '촬영·초상권 동의 사전 구두 안내', tag: '초상권', body: '본 촬영본은 효산의료재단 샘병원 공식 유튜브·SNS 및 원내 건강정보 홍보 목적으로 활용됩니다. 노출을 원치 않으시는 경우 촬영 전 말씀해 주시면 화면에서 제외하거나 모자이크 처리해 드립니다.' }
+];
+
+const GLOSSARY_DATA = [
+  { term: '과장·보증 표현', en: 'Exaggerated Claim', cat: '의료법·심의', compare: true, ng: '100% 완치, 부작용 없는, 대한민국 최고·최초 시술', ok: '증상 완화에 도움, 전문의 진단 후 맞춤 치료, 풍부한 임상 경험', tip: '의료법 제56조 핵심 단속 항목. 단정적 형용사 대신 "도움이 될 수 있습니다" 등 완화 표현 사용.', related: ['AI 생성물 표기', '치료 전후 사진'] },
+  { term: '치료 전후 사진', en: 'Before & After', cat: '의료법·심의', compare: true, ng: '동일 조건 아닌 보정 전후 사진, 시술 효과 단정 비교', ok: '객관적 의학 설명 일러스트·모식도 활용 (부득이할 시 동일 조건·부작용 고지)', tip: 'SNS·유튜브에서 치료 효과를 보장하는 듯한 전후 비교는 심의 반려 1순위입니다.', related: ['과장·보증 표현'] },
+  { term: 'AI 생성물 표기', en: 'AI Watermark / Disclosure', cat: 'AI기본법·저작권', compare: true, ng: '실사처럼 보이는 AI 생성 환자/시술 영상을 무표기 송출', ok: '화면 우측 상단 또는 자막에 "AI로 생성된 연출 이미지/영상입니다" 명시', tip: '의료 정보 신뢰도와 AI기본법 대응을 위해 사실적 AI 컷은 반드시 고지합니다.', related: ['과장·보증 표현'] },
+  { term: '크롭 세이프', en: 'Crop Safe Area', cat: '촬영·Premiere', compare: false, ng: '', ok: '16:9 촬영 시 중앙 9:16 영역에 인물·핵심 동작을 배치해 쇼츠 재가공 시 잘림 방지', tip: '상단 배지(15%)와 하단 유튜브 UI/자막 영역(20%)을 비워두면 편집 시간이 절반으로 줄어듭니다.', related: ['PP11 S-Cinetone'] },
+  { term: 'PP11 S-Cinetone', en: 'Picture Profile 11', cat: '촬영·Premiere', compare: false, ng: '', ok: 'Sony A7M4 스튜디오 영상 표준(4200K · 60fps). 별도 LUT 없이 자연스러운 피부톤 구현', tip: '시간이 부족한 주간 고정 시리즈(물어보샘 등)의 색보정 공정을 크게 단축합니다.', related: ['크롭 세이프'] }
+];
+
+const AI_PLAYBOOKS = [
+  { id: 'ai1', cat: 'AI 영상(SYNC)', date: '2026.12', title: 'AI 영상 제작 마스터 프롬프트 (SYNC 원칙)', sub: 'Flow(Veo 3.1) · Kling AI용 오류 방지 구조', meta: '프롬프트 1 · 약 2분', tags: ['#SYNC원칙', '#10초밀도통제', '#크롭세이프'],
+    prompt: `[AI 영상 제작 마스터 지침 적용]\n- 주제/장면: (예: 싱크대에서 미지근한 물로 손목·팔꿈치를 찜질하는 50대 한국인)\n- SYNC 원칙: 동작·카메라·조명·음향을 하나의 물리적 인과관계로 통일\n- 레퍼런스 역할 분리: 인물 외형 / 배경 공간 / 색감 톤을 명확히 분리 지정\n- 10초 클립 밀도 통제: 단일 동작 1개만 수행 (과도한 화면 전환·복잡한 손가락 동작 금지)\n- 크롭 세이프: 9:16 세로 크롭을 고려해 피사체를 화면 중앙 60% 이내 배치\n- 오류 방지 규칙: 텍스트·로고 생성 금지, 해부학적 손가락/관절 왜곡 방지, 자연광 4200K 톤 유지` },
+  { id: 'ai2', cat: '의료심의 검토', date: '2026.12', title: '업로드 전 의료법 제56조 1차 사전 검수 프롬프트', sub: '대본 · 자막(.srt) · 카드뉴스 문구 즉시 점검', meta: '프롬프트 1 · 약 1분', tags: ['#의료법56조', '#금지어점검', '#AI표기'],
+    prompt: `너는 효산의료재단 샘병원 홍보팀의 의료광고 1차 컴플라이언스 검수자야.\n아래 [원고/자막]을 의료법 제56조·제57조 및 AI기본법 기준으로 점검해 줘.\n1) 위험 표현(과장·비교·보증·최상급·치료효과 단정)을 원문 그대로 발췌\n2) 각 위험 표현에 대한 안전한 대체 문구 제안\n3) 초상권·저작권·AI 생성물 표기 누락 여부 체크\n4) 최종 업로드 가능 등급(안전/수정 후 게시/심의 필요) 판정\n\n[원고/자막 붙여넣기]:` },
+  { id: 'ai3', cat: 'Premiere Pro', date: '2026.12', title: 'Premiere Pro 물어보샘/쇼츠 컷편집 고속 루틴', sub: '텍스트 기반 편집 + 오디오 정리 + 자막 프리셋', meta: '체크 4 · 약 3분', tags: ['#PremierePro', '#편집자동화', '#김예훤사원협업'],
+    prompt: `1. 텍스트 기반 편집(Text-Based Editing)으로 '음/어' 및 0.4초 이상 무음 일괄 삭제\n2. Essential Sound > 대화 > 선명도·잡음 제거 표준 프리셋 적용 (-14 LUFS 타겟)\n3. 물어보샘 상하단 MOGRT 자막 템플릿 적용 (상단 배지 + 하단 2줄 이내)\n4. AI 생성 시각자료 트랙에 'AI 연출' 고정 자막 레이어 동기화` },
+  { id: 'ai4', cat: '자동화', date: '2026.12', title: 'Make.com + Sheets + Gemini 자동 업데이트 설계', sub: '월(리뷰) · 수(AI/Premiere) 자동 수집 파이프라인', meta: '워크플로우 2 · 1회 세팅', tags: ['#Make', '#GoogleSheets', '#자동갱신'],
+    prompt: `[자동화 시나리오 구조]\n1. Trigger: 매주 월요일 08:30 (부정 리뷰) / 수요일 08:30 (Premiere Pro·AI·의료법 공지)\n2. Action 1 (수집): RSS / 모니터링 시트에서 신규 항목 읽기\n3. Action 2 (Gemini API): 핵심 3줄 요약 + 홍보팀 대응 포인트 + 태그 3개 JSON 생성\n4. Action 3 (Google Sheets): 해당 탭에 행 추가 → 본 대시보드 AUTO_FEEDS CSV URL로 자동 노출` }
+];
+
+/* ================= 3. 아이콘 SVG 생성 & PNG/SVG 내보내기 엔진 ================= */
+function isLightHex(hex) {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return false;
+  const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+  return (r * 0.299 + g * 0.587 + b * 0.114) > 186;
+}
+
+function buildIconSvg(ic, { size = STATE.iconSize, sw = STATE.strokeW, color = STATE.iconColor, style = STATE.iconStyle } = {}) {
+  const innerStroke = isLightHex(color) ? '#111113' : '#ffffff';
+  if (style === 'circle') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="${color}"/><g transform="translate(4,4)" fill="none" stroke="${innerStroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ic.path}</g></svg>`;
+  }
+  if (style === 'rounded') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="${color}"/><g transform="translate(4,4)" fill="none" stroke="${innerStroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ic.path}</g></svg>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ic.path}</svg>`;
+}
+
+function downloadIconPng(idx, px = 1024) {
+  const ic = ICONS_DATA[idx];
+  const svgStr = buildIconSvg(ic, { size: px });
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = px; canvas.height = px;
+    canvas.getContext('2d').drawImage(img, 0, 0, px, px);
+    URL.revokeObjectURL(url);
+    const a = document.createElement('a');
+    a.download = `sam-icon-${ic.key}-${STATE.iconStyle}-${px}px.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    toast(`${ic.name} 투명 PNG(${px}px) 저장 완료!`);
+  };
+  img.src = url;
+}
+
+function downloadIconSvg(idx) {
+  const ic = ICONS_DATA[idx];
+  const blob = new Blob([buildIconSvg(ic, { size: 512 })], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = `sam-icon-${ic.key}-${STATE.iconStyle}.svg`;
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`${ic.name} SVG 파일 저장 완료!`);
+}
+
+function openIconModal(idx) {
+  const ic = ICONS_DATA[idx];
+  const styleLabel = { line: '라인(투명)', circle: '원형 배지', rounded: '라운드 배지' }[STATE.iconStyle];
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <b style="font-size:1.05rem;">${ic.name}</b>
+        <span style="font-size:0.78rem;color:var(--muted);margin-left:6px;">${ic.key}</span>
+      </div>
+      <button class="btn-sm" onclick="closeModal()">닫기</button>
+    </div>
+    <div style="font-size:0.76rem;color:var(--muted);margin-top:4px;">
+      스타일: ${styleLabel} · 굵기: ${STATE.strokeW} · 컬러: ${STATE.iconColor}
+    </div>
+    <div class="checker-box">${buildIconSvg(ic, { size: 112 })}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button class="btn-sm btn-pink" style="justify-content:center;padding:11px;" onclick="downloadIconPng(${idx},1024)">⬇ PNG 1024px (프리미어·4K)</button>
+      <button class="btn-sm btn-teal" style="justify-content:center;padding:11px;" onclick="downloadIconPng(${idx},512)">⬇ PNG 512px (쇼츠·카드뉴스)</button>
+      <button class="btn-sm" style="justify-content:center;padding:10px;" onclick="downloadIconSvg(${idx})">⬇ SVG 파일 (포토샵·미리캔버스)</button>
+      <button class="btn-sm" style="justify-content:center;padding:10px;" onclick="copyText(buildIconSvg(ICONS_DATA[${idx}],{size:48}),'SVG 코드가 복사되었어요!')">📋 SVG 코드 복사</button>
+    </div>
+  `);
+}
+
+/* ================= 4. Google Sheets 자동 피드 ================= */
+async function loadAutoFeeds() {
+  for (const [kind, url] of [['review', AUTO_FEEDS.reviewsCsvUrl], ['insight', AUTO_FEEDS.insightsCsvUrl]]) {
+    if (!url) continue;
+    try {
+      const res = await fetch(url);
+      const rows = (await res.text()).trim().split('\n').slice(1).map(r => r.split(','));
+      rows.reverse().slice(0, 5).forEach(c => {
+        if (c[1]) REFS_DATA.unshift({
+          type: kind, date: `${c[0] || '최신'} (자동 연동)`, title: c[1], summary: c[2] || '',
+          bullets: [c[3] || 'Google Sheets 자동 수집 리포트'],
+          tags: ['#자동업데이트', kind === 'review' ? '#부정리뷰' : '#AI인사이트'],
+          grad: kind === 'review' ? 'linear-gradient(135deg,#9f1239,#3b0764)' : 'linear-gradient(135deg,#0f766e,#1e3a8a)'
+        });
+      });
+      if (STATE.page === 'refs') render();
+    } catch (e) { console.warn('Feed skipped:', e); }
+  }
+}
+
+/* ================= 5. 화면별 렌더러 ================= */
+function render() {
+  const root = document.getElementById('view-root');
+  if (STATE.page === 'home') root.innerHTML = renderHome();
+  else if (STATE.page === 'assets') root.innerHTML = renderAssets();
+  else if (STATE.page === 'fonts') root.innerHTML = renderFonts();
+  else if (STATE.page === 'refs') root.innerHTML = renderRefs();
+  else if (STATE.page === 'workflow') root.innerHTML = renderWorkflow();
+  else if (STATE.page === 'glossary') root.innerHTML = renderGlossary();
+  else if (STATE.page === 'ai') root.innerHTML = renderAI();
+}
+
+function renderHome() {
+  const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+  const doneCnt = Object.values(STATE.doneChecks).filter(Boolean).length;
+  const cls = STATE.homeView === 'grid' ? 'grid-2' : 'list-col';
+  const sampleIdx = [0, 1, 6, 4, 25, 35];
+  return `
+    <div style="margin-bottom:20px;">
+      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:4px;">${today}</div>
+      <h2 style="font-size:1.55rem;font-weight:800;">좋은 하루예요, 홍보팀</h2>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <span style="font-size:0.82rem;color:var(--muted);">실무 모듈 6 · 자체 아이콘 ${ICONS_DATA.length}종</span>
+      <div class="ctrl-group">
+        <button class="${STATE.homeView==='grid'?'active':''}" onclick="STATE.homeView='grid';render()">그리드</button>
+        <button class="${STATE.homeView==='list'?'active':''}" onclick="STATE.homeView='list';render()">리스트</button>
+      </div>
+    </div>
+
+    <div class="sec-head"><h3>활용 자산<span>영상·디자인에 바로 쓰는 아이콘·프리셋</span></h3></div>
+    <div class="${cls}">
+      <div class="card clickable" onclick="go('assets')">
+        <div class="mini-preview">
+          ${sampleIdx.map(i => buildIconSvg(ICONS_DATA[i], { size: 28, sw: 1.7, color: '#14b8a6', style: 'rounded' })).join('')}
+        </div>
+        <div style="font-weight:700;">🎛️ 의료·영상 아이콘 36종 & 프리셋</div>
+        <div class="tags"><span class="tag">PNG 1024px 투명</span><span class="tag">배지형 변환</span><span class="tag">A7M4 프리셋</span></div>
+      </div>
+      <div class="card clickable" onclick="go('fonts')">
+        <div class="mini-preview" style="justify-content:space-around;">
+          <span style="font-size:2rem;font-weight:800;">Aa</span>
+          <span style="font-size:2rem;font-weight:800;color:#84cc16;">가</span>
+        </div>
+        <div style="font-weight:700;">Tt 자막 · 브랜드 폰트</div>
+        <div class="tags"><span class="tag">실시간 문장 테스트</span><span class="tag">2종 비교</span><span class="tag">상업 무료</span></div>
+      </div>
+    </div>
+
+    <div class="sec-head"><h3>학습 · 기준 자료<span>심의·공정·자동 트렌드 기준점</span></h3></div>
+    <div class="${cls}">
+      <div class="card clickable" onclick="go('refs')">
+        <div class="mini-preview" style="padding:10px;">
+          <div style="flex:1;height:56px;border-radius:10px;background:linear-gradient(135deg,#0f766e,#1e3a8a);"></div>
+          <div style="flex:1;height:56px;border-radius:10px;background:linear-gradient(135deg,#9f1239,#3b0764);"></div>
+          <div style="flex:1;height:56px;border-radius:10px;background:linear-gradient(135deg,#1d4ed8,#312e81);"></div>
+        </div>
+        <div style="font-weight:700;">🔖 레퍼런스 · 자동 인사이트</div>
+        <div class="tags"><span class="tag">수 08:30 AI/편집</span><span class="tag">월 08:30 리뷰</span><span class="tag">스타일 레시피</span></div>
+      </div>
+      <div class="card clickable" onclick="go('workflow')">
+        <div class="mini-preview" style="font-size:0.74rem;color:#f9a8d4;">
+          기획 → 촬영 → 편집 → <b style="color:#fff;background:var(--pink);padding:2px 7px;border-radius:6px;">의료심의</b> → 업로드
+        </div>
+        <div style="font-weight:700;">🔀 작업 흐름 · 체크리스트</div>
+        <div class="tags"><span class="tag">공정 6단계</span><span class="tag">체크 ${doneCnt}/${CHECKLISTS.length}</span><span class="tag">CS 템플릿</span></div>
+      </div>
+      <div class="card clickable" onclick="go('glossary')">
+        <div class="mini-preview" style="font-size:0.74rem;gap:8px;">
+          <span style="color:#fca5a5;">❌ 100% 완치</span> → <span style="color:#86efac;">✅ 증상 완화 도움</span>
+        </div>
+        <div style="font-weight:700;">📖 의료심의 · 제작 용어</div>
+        <div class="tags"><span class="tag">금지 vs 허용 비교</span><span class="tag">의료법 56조</span><span class="tag">AI기본법</span></div>
+      </div>
+    </div>
+
+    <div class="sec-head"><h3>업무 방식<span>AI·자동화와 함께 일하는 노하우</span></h3></div>
+    <div class="card clickable" onclick="go('ai')">
+      <div class="mini-preview" style="justify-content:space-between;padding:12px 16px;">
+        <span style="font-size:0.84rem;color:var(--muted);">✨ 물어보샘 쇼츠 AI 영상 SYNC 프롬프트 만들어줘</span>
+        <span style="background:#a855f7;color:#fff;width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;">↑</span>
+      </div>
+      <div style="font-weight:700;">✨ AI · 자동화 플레이북</div>
+      <div class="tags"><span class="tag">SYNC 원칙</span><span class="tag">Premiere Pro</span><span class="tag">Make 자동화</span></div>
+    </div>
+  `;
+}
+
+function renderAssets() {
+  const tab = STATE.assetTab;
+  let body = '';
+  if (tab === 'icons') {
+    const filtered = ICONS_DATA.map((ic, origIdx) => ({ ...ic, origIdx })).filter(ic => {
+      if (STATE.iconCat !== 'all' && ic.cat !== STATE.iconCat) return false;
+      if (STATE.iconQ && !`${ic.name} ${ic.key} ${ic.tags}`.toLowerCase().includes(STATE.iconQ.toLowerCase())) return false;
+      return true;
+    });
+    const gridCls = STATE.assetDensity === 'tight' ? 'grid-tight' : 'grid-3';
+    body = `
+      <div class="ctrl-row">
+        <div class="ctrl-group">분류
+          ${[['all','전체 36'],['medical','의료·진료 12'],['wellness','건강·생활 8'],['video','영상·자막 10'],['guide','안내·심의 6']].map(([k,l]) =>
+            `<button class="${STATE.iconCat===k?'active':''}" onclick="STATE.iconCat='${k}';render()">${l}</button>`
+          ).join('')}
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-group">스타일
+          ${[['line','라인(투명)'],['circle','원형 배지'],['rounded','라운드 배지']].map(([k,l]) =>
+            `<button class="${STATE.iconStyle===k?'active':''}" onclick="STATE.iconStyle='${k}';render()">${l}</button>`
+          ).join('')}
+        </div>
+        <div class="ctrl-group">굵기
+          ${[1.25, 1.5, 1.75, 2, 2.5].map(v => `<button class="${STATE.strokeW===v?'active':''}" onclick="STATE.strokeW=${v};render()">${v}</button>`).join('')}
+        </div>
+        <div class="ctrl-group">크기
+          ${[24, 32, 44].map(v => `<button class="${STATE.iconSize===v?'active':''}" onclick="STATE.iconSize=${v};render()">${v}</button>`).join('')}
+        </div>
+        <div class="ctrl-group">컬러
+          ${ICON_COLORS.map(([c,l]) => `<button class="color-dot ${STATE.iconColor.toLowerCase()===c.toLowerCase()?'active':''}" style="background:${c};" title="${l}" onclick="STATE.iconColor='${c}';render()"></button>`).join('')}
+          <input type="color" value="${STATE.iconColor}" onchange="STATE.iconColor=this.value;render()" title="직접 색상 선택" style="width:22px;height:22px;border:none;background:none;cursor:pointer;" />
+        </div>
+      </div>
+      <input class="search-input" value="${STATE.iconQ}" oninput="STATE.iconQ=this.value;render()" placeholder="아이콘 검색 (예: 정형외과, 청진기, 찜질, 경고, AI)..." />
+      <div class="ctrl-row" style="justify-content:space-between;">
+        <span style="font-size:0.8rem;color:var(--muted);">${filtered.length}개 · 아이콘 클릭 시 투명 PNG(512/1024px) & SVG 내보내기</span>
+        <div class="ctrl-group">보기
+          <button class="${STATE.assetDensity==='large'?'active':''}" onclick="STATE.assetDensity='large';render()">크게</button>
+          <button class="${STATE.assetDensity==='tight'?'active':''}" onclick="STATE.assetDensity='tight';render()">촘촘</button>
+        </div>
+      </div>
+      <div class="${gridCls}">
+        ${filtered.map(ic => `
+          <div class="card clickable" style="text-align:center;padding:${STATE.assetDensity==='large'?'20px 10px':'12px 6px'};" onclick="openIconModal(${ic.origIdx})">
+            <div style="min-height:54px;display:flex;align-items:center;justify-content:center;">
+              ${buildIconSvg(ic)}
+            </div>
+            <div style="font-size:0.84rem;font-weight:700;margin-top:8px;">${ic.name}</div>
+            <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">PNG · SVG</div>
+          </div>
+        `).join('')}
+      </div>`;
+  } else if (tab === 'presets') {
+    body = `<div class="list-col">${PRESETS_DATA.map((p, i) => `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div><div style="font-weight:700;">${p.title}</div><div style="font-size:0.76rem;color:var(--muted);">${p.cat}</div></div>
+          <button class="btn-sm btn-pink" onclick="copyText('[${p.title}] ${p.cat}\\n세팅: ${p.spec}\\n참고: ${p.note}','프리셋 세팅 복사!')">📋 세팅 복사</button>
+        </div>
+        <div style="background:#121215;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700;color:#93c5fd;font-size:0.86rem;">${p.spec}</div>
+        <div style="font-size:0.8rem;color:var(--muted);">💡 ${p.note}</div>
+      </div>
+    `).join('')}</div>`;
+  } else {
+    body = `<div class="grid-2">${BRAND_COLORS.map(c => `
+      <div class="card clickable" onclick="copyText('${c.hex}','${c.name} (${c.hex}) 복사!')">
+        <div style="height:64px;border-radius:12px;background:${c.hex};margin-bottom:12px;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b>${c.name}</b><code style="color:var(--muted);font-size:0.82rem;">${c.hex}</code>
+        </div>
+        <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${c.use}</div>
+      </div>
+    `).join('')}</div>`;
+  }
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${tab==='icons'?'active':''}" onclick="STATE.assetTab='icons';render()">의료·영상 아이콘 <span class="seg-cnt">${ICONS_DATA.length}</span></button>
+      <button class="seg-btn ${tab==='presets'?'active':''}" onclick="STATE.assetTab='presets';render()">촬영·제작 프리셋 <span class="seg-cnt">${PRESETS_DATA.length}</span></button>
+      <button class="seg-btn ${tab==='colors'?'active':''}" onclick="STATE.assetTab='colors';render()">브랜드 컬러 <span class="seg-cnt">${BRAND_COLORS.length}</span></button>
+    </div>
+    ${body}`;
+}
+
+function renderFonts() {
+  const list = FONTS_DATA.filter(f => {
+    if (STATE.fontTab === 'fav' && !STATE.fontFavs.includes(f.id)) return false;
+    if (STATE.fontTab !== 'all' && STATE.fontTab !== 'fav' && f.cat !== STATE.fontTab) return false;
+    if (STATE.fontQ && !`${f.name} ${f.ko} ${f.use}`.toLowerCase().includes(STATE.fontQ.toLowerCase())) return false;
+    return true;
+  });
+  const compareHtml = STATE.fontCompare.length ? `
+    <div class="compare-tray">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <b style="font-size:0.86rem;color:#f472b6;">나란히 비교 (${STATE.fontCompare.length}/2)</b>
+        <button class="btn-sm" onclick="STATE.fontCompare=[];render()">비교 닫기</button>
+      </div>
+      <div class="grid-2">
+        ${STATE.fontCompare.map(id => {
+          const f = FONTS_DATA.find(x => x.id === id);
+          return `<div class="font-box ${STATE.fontBg}" style="margin:0;font-family:${f.family};font-size:${STATE.fontSize}px;font-weight:${STATE.fontWeight};">
+            <div style="font-family:Pretendard;font-size:0.72rem;opacity:0.7;margin-bottom:6px;">${f.name} (${f.ko})</div>${STATE.fontText}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.fontTab==='fav'?'active':''}" onclick="STATE.fontTab='fav';render()">★ 즐겨찾기 <span class="seg-cnt">${STATE.fontFavs.length}</span></button>
+      <button class="seg-btn ${STATE.fontTab==='all'?'active':''}" onclick="STATE.fontTab='all';render()">전체 <span class="seg-cnt">${FONTS_DATA.length}</span></button>
+      <button class="seg-btn ${STATE.fontTab==='고딕·자막'?'active':''}" onclick="STATE.fontTab='고딕·자막';render()">고딕·자막</button>
+      <button class="seg-btn ${STATE.fontTab==='명조·감성'?'active':''}" onclick="STATE.fontTab='명조·감성';render()">명조·감성</button>
+      <button class="seg-btn ${STATE.fontTab==='타이틀·썸네일'?'active':''}" onclick="STATE.fontTab='타이틀·썸네일';render()">타이틀·썸네일</button>
+    </div>
+    <div class="card" style="margin-bottom:14px;padding:14px;">
+      <div style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--muted);" onclick="STATE.fontPreviewOpen=!STATE.fontPreviewOpen;render()">
+        ${STATE.fontPreviewOpen?'▼':'▶'} 미리보기 조절 — 문장 · 크기(${STATE.fontSize}px) · 배경
+      </div>
+      ${STATE.fontPreviewOpen ? `
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+          <input class="search-input" style="margin:0;" value="${STATE.fontText.replace(/"/g,'"')}" oninput="STATE.fontText=this.value;document.querySelectorAll('.js-font-prev').forEach(e=>e.textContent=this.value)" />
+          <div class="ctrl-row" style="margin:0;">
+            <div class="ctrl-group">크기 <input type="range" min="16" max="42" value="${STATE.fontSize}" oninput="STATE.fontSize=+this.value;document.querySelectorAll('.js-font-prev').forEach(e=>e.style.fontSize=this.value+'px')" /></div>
+            <div class="ctrl-group">배경
+              <button class="${STATE.fontBg==='bg-dark'?'active':''}" onclick="STATE.fontBg='bg-dark';render()">다크</button>
+              <button class="${STATE.fontBg==='bg-light'?'active':''}" onclick="STATE.fontBg='bg-light';render()">화이트</button>
+              <button class="${STATE.fontBg==='bg-thumb'?'active':''}" onclick="STATE.fontBg='bg-thumb';render()">썸네일</button>
+            </div>
+          </div>
+        </div>` : ''}
+    </div>
+    <input class="search-input" value="${STATE.fontQ}" oninput="STATE.fontQ=this.value;render()" placeholder="폰트 검색 (한글/영문/용도)..." />
+    ${compareHtml}
+    <div class="list-col">
+      ${list.map(f => {
+        const isFav = STATE.fontFavs.includes(f.id), isCmp = STATE.fontCompare.includes(f.id);
+        return `<div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+            <div><b style="font-size:1.05rem;">${f.name}</b> <span style="color:var(--muted);font-size:0.85rem;">${f.ko}</span>
+            <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${f.license} · ${f.use}</div></div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-sm" onclick="toggleFontFav('${f.id}')">${isFav?'★':'☆'}</button>
+              <button class="btn-sm ${isCmp?'btn-pink':''}" onclick="toggleFontCmp('${f.id}')">${isCmp?'☑ 비교중':'☐ 비교'}</button>
+              <button class="btn-sm" onclick="copyText('${f.name} (${f.ko}) - ${f.license}','폰트 정보 복사!')">📋 복사</button>
+            </div>
+          </div>
+          <div class="font-box ${STATE.fontBg} js-font-prev" style="font-family:${f.family};font-size:${STATE.fontSize}px;font-weight:${f.weights.includes(STATE.fontWeight)?STATE.fontWeight:f.weights[0]};">${STATE.fontText}</div>
+          <div class="weight-pills">${f.weights.map(w => `<button class="${STATE.fontWeight===w?'active':''}" onclick="STATE.fontWeight=${w};render()">가 Aa ${w}</button>`).join('')}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+function toggleFontFav(id) {
+  STATE.fontFavs = STATE.fontFavs.includes(id) ? STATE.fontFavs.filter(x => x !== id) : [...STATE.fontFavs, id];
+  localStorage.setItem('sam_font_favs', JSON.stringify(STATE.fontFavs)); render();
+}
+function toggleFontCmp(id) {
+  if (STATE.fontCompare.includes(id)) STATE.fontCompare = STATE.fontCompare.filter(x => x !== id);
+  else if (STATE.fontCompare.length < 2) STATE.fontCompare.push(id);
+  else { STATE.fontCompare.shift(); STATE.fontCompare.push(id); }
+  render();
+}
+
+function renderRefs() {
+  const list = REFS_DATA.filter(r => STATE.refTab === 'all' || r.type === STATE.refTab);
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.refTab==='all'?'active':''}" onclick="STATE.refTab='all';render()">전체 <span class="seg-cnt">${REFS_DATA.length}</span></button>
+      <button class="seg-btn ${STATE.refTab==='insight'?'active':''}" onclick="STATE.refTab='insight';render()">트렌드 인사이트(수)</button>
+      <button class="seg-btn ${STATE.refTab==='review'?'active':''}" onclick="STATE.refTab='review';render()">부정 리뷰 요약(월)</button>
+      <button class="seg-btn ${STATE.refTab==='recipe'?'active':''}" onclick="STATE.refTab='recipe';render()">스타일 레시피</button>
+    </div>
+    <div class="list-col">
+      ${list.map(r => `
+        <article class="card" style="padding:14px;">
+          <div class="mag-banner" style="background:${r.grad};">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="mag-badge">${r.type.toUpperCase()}</span>
+              <span style="font-size:0.75rem;opacity:0.85;">${r.date}</span>
+            </div>
+            <h3 style="font-size:1.1rem;font-weight:800;margin-top:20px;">${r.title}</h3>
+          </div>
+          <p style="font-size:0.86rem;color:#d1d5db;margin-bottom:10px;">${r.summary}</p>
+          <ul style="padding-left:18px;font-size:0.82rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;">${r.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+          <div class="tags">${r.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+        </article>`).join('')}
+    </div>`;
+}
+
+function renderWorkflow() {
+  const tab = STATE.wfTab;
+  let body = '';
+  if (tab === 'process') {
+    body = WORKFLOW_PROCESSES.map(proc => {
+      const doneCount = proc.steps.filter((_, i) => STATE.doneSteps[`${proc.id}_${i}`]).length;
+      return `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div><h3 style="font-size:1.1rem;font-weight:800;">🎬 ${proc.title}</h3><p style="font-size:0.82rem;color:var(--muted);margin-top:4px;">${proc.desc}</p></div>
+          <div style="text-align:right;white-space:nowrap;"><b style="color:${doneCount===proc.steps.length?'var(--green)':'var(--text)'};">${doneCount} / ${proc.steps.length} 단계</b><div style="font-size:0.74rem;color:var(--muted);">${proc.duration}</div></div>
+        </div>
+        <div class="goal-box">◎ 목표: ${proc.goal}</div>
+        ${proc.steps.map((s, idx) => {
+          const key = `${proc.id}_${idx}`, isDone = !!STATE.doneSteps[key];
+          return `<div class="step-item ${isDone?'done':''}" onclick="toggleStep('${key}')">
+            <div class="step-num">${isDone?'✓':idx+1}</div>
+            <div style="flex:1;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b class="step-title" style="font-size:0.94rem;">${s.title}</b><span class="tag" style="margin:0;">${s.days}</span></div>
+            <ul style="padding-left:16px;margin-top:6px;font-size:0.8rem;color:var(--muted);">${s.items.map(it => `<li>${it}</li>`).join('')}</ul></div>
+          </div>`;
+        }).join('')}
+        <div style="margin-top:10px;text-align:right;"><button class="btn-sm" onclick="STATE.doneSteps={};localStorage.setItem('sam_done_steps','{}');render()">진행 상태 초기화</button></div>
+      </div>`;
+    }).join('');
+  } else if (tab === 'check') {
+    const doneCnt = CHECKLISTS.filter(c => STATE.doneChecks[c.id]).length;
+    body = `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div><b>업로드 · 촬영 마감 사전 체크리스트</b> <span style="font-size:0.82rem;color:var(--pink);font-weight:700;">(${doneCnt}/${CHECKLISTS.length})</span></div>
+        <button class="btn-sm" onclick="STATE.doneChecks={};localStorage.setItem('sam_done_checks','{}');render()">초기화</button>
+      </div>
+      ${CHECKLISTS.map(c => `<label class="check-row"><input type="checkbox" ${STATE.doneChecks[c.id]?'checked':''} onchange="toggleCheck('${c.id}')" /><div><div style="font-size:0.7rem;color:var(--muted);">${c.group}</div><div style="font-size:0.85rem;${STATE.doneChecks[c.id]?'text-decoration:line-through;color:var(--muted);':''}">${c.text}</div></div></label>`).join('')}
+    </div>`;
+  } else {
+    body = `<div class="list-col">${CS_TEMPLATES.map((t, i) => `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <div><b>${t.title}</b> <span class="tag">${t.tag}</span></div>
+        <button class="btn-sm btn-pink" onclick="copyText(CS_TEMPLATES[${i}].body,'템플릿 문구 복사!')">📋 문구 복사</button>
+      </div>
+      <p style="font-size:0.84rem;color:#d1d5db;background:#121215;padding:12px;border-radius:10px;border:1px solid var(--border);">${t.body}</p>
+    </div>`).join('')}</div>`;
+  }
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${tab==='process'?'active':''}" onclick="STATE.wfTab='process';render()">프로세스 <span class="seg-cnt">${WORKFLOW_PROCESSES.length}</span></button>
+      <button class="seg-btn ${tab==='check'?'active':''}" onclick="STATE.wfTab='check';render()">심의 체크리스트 <span class="seg-cnt">${CHECKLISTS.length}</span></button>
+      <button class="seg-btn ${tab==='cs'?'active':''}" onclick="STATE.wfTab='cs';render()">안내·CS 템플릿 <span class="seg-cnt">${CS_TEMPLATES.length}</span></button>
+    </div>${body}`;
+}
+function toggleStep(k) { STATE.doneSteps[k] = !STATE.doneSteps[k]; localStorage.setItem('sam_done_steps', JSON.stringify(STATE.doneSteps)); render(); }
+function toggleCheck(id) { STATE.doneChecks[id] = !STATE.doneChecks[id]; localStorage.setItem('sam_done_checks', JSON.stringify(STATE.doneChecks)); render(); }
+
+function renderGlossary() {
+  let list = GLOSSARY_DATA.filter(g => {
+    if (STATE.glossTab === 'fav' && !STATE.glossFavs.includes(g.term)) return false;
+    if (STATE.glossTab === 'compare' && !g.compare) return false;
+    if (!['all','fav','compare'].includes(STATE.glossTab) && g.cat !== STATE.glossTab) return false;
+    if (STATE.glossQ && !`${g.term} ${g.en} ${g.ng} ${g.ok} ${g.tip}`.toLowerCase().includes(STATE.glossQ.toLowerCase())) return false;
+    return true;
+  });
+  if (STATE.glossSort === 'ko') list = [...list].sort((a,b) => a.term.localeCompare(b.term, 'ko'));
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.glossTab==='all'?'active':''}" onclick="STATE.glossTab='all';render()">전체 <span class="seg-cnt">${GLOSSARY_DATA.length}</span></button>
+      <button class="seg-btn ${STATE.glossTab==='fav'?'active':''}" onclick="STATE.glossTab='fav';render()">★ 즐겨찾기 <span class="seg-cnt">${STATE.glossFavs.length}</span></button>
+      <button class="seg-btn ${STATE.glossTab==='compare'?'active':''}" onclick="STATE.glossTab='compare';render()">금지 vs 허용 비교</button>
+      <button class="seg-btn ${STATE.glossTab==='의료법·심의'?'active':''}" onclick="STATE.glossTab='의료법·심의';render()">의료법·심의</button>
+      <button class="seg-btn ${STATE.glossTab==='촬영·Premiere'?'active':''}" onclick="STATE.glossTab='촬영·Premiere';render()">촬영·Premiere</button>
+    </div>
+    <input class="search-input" value="${STATE.glossQ}" oninput="STATE.glossQ=this.value;render()" placeholder="금지어·대체어·촬영 용어 검색..." />
+    <div class="ctrl-row" style="justify-content:flex-end;">
+      <div class="ctrl-group">
+        <button class="${STATE.glossSort==='cat'?'active':''}" onclick="STATE.glossSort='cat';render()">분류순</button>
+        <button class="${STATE.glossSort==='ko'?'active':''}" onclick="STATE.glossSort='ko';render()">가나다</button>
+      </div>
+    </div>
+    <div class="list-col">
+      ${list.map(g => {
+        const isFav = STATE.glossFavs.includes(g.term);
+        return `<div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div><span class="tag" style="margin-bottom:6px;display:inline-block;">${g.cat}</span><div><b style="font-size:1.05rem;">${g.term}</b> <span style="font-size:0.8rem;color:var(--muted);">${g.en}</span></div></div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-sm" onclick="copyText('${g.term}: ${g.ok}','용어 복사!')">📋</button>
+              <button class="btn-sm" onclick="toggleGlossFav('${g.term}')">${isFav?'★':'☆'}</button>
+            </div>
+          </div>
+          ${g.compare ? `<div class="cmp-grid"><div class="cmp-ng"><b style="color:#fca5a5;">❌ 금지 / 주의</b><div style="margin-top:4px;">${g.ng}</div></div><div class="cmp-ok"><b style="color:#86efac;">✅ 안전 대체 표현</b><div style="margin-top:4px;">${g.ok}</div></div></div>` : `<p style="font-size:0.86rem;color:#d1d5db;margin-top:10px;">${g.ok}</p>`}
+          <div class="tip-box">💡 ${g.tip}</div>
+          <div class="tags"><span style="font-size:0.74rem;color:var(--muted);align-self:center;">함께 보기</span>${g.related.map(r => `<button class="btn-sm" style="padding:3px 8px;font-size:0.72rem;" onclick="STATE.glossQ='${r}';STATE.glossTab='all';render()">${r}</button>`).join('')}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+function toggleGlossFav(term) {
+  STATE.glossFavs = STATE.glossFavs.includes(term) ? STATE.glossFavs.filter(x => x !== term) : [...STATE.glossFavs, term];
+  localStorage.setItem('sam_gloss_favs', JSON.stringify(STATE.glossFavs)); render();
+}
+
+function renderAI() {
+  const list = AI_PLAYBOOKS.filter(a => {
+    if (STATE.aiTab !== 'all' && a.cat !== STATE.aiTab) return false;
+    if (STATE.aiQ && !`${a.title} ${a.sub} ${a.tags.join(' ')} ${a.prompt}`.toLowerCase().includes(STATE.aiQ.toLowerCase())) return false;
+    return true;
+  });
+  return `
+    <div class="seg-bar">
+      <button class="seg-btn ${STATE.aiTab==='all'?'active':''}" onclick="STATE.aiTab='all';render()">전체 <span class="seg-cnt">${AI_PLAYBOOKS.length}</span></button>
+      <button class="seg-btn ${STATE.aiTab==='AI 영상(SYNC)'?'active':''}" onclick="STATE.aiTab='AI 영상(SYNC)';render()">AI 영상(SYNC)</button>
+      <button class="seg-btn ${STATE.aiTab==='의료심의 검토'?'active':''}" onclick="STATE.aiTab='의료심의 검토';render()">의료심의 검토</button>
+      <button class="seg-btn ${STATE.aiTab==='Premiere Pro'?'active':''}" onclick="STATE.aiTab='Premiere Pro';render()">Premiere Pro</button>
+      <button class="seg-btn ${STATE.aiTab==='자동화'?'active':''}" onclick="STATE.aiTab='자동화';render()">자동화</button>
+    </div>
+    <input class="search-input" value="${STATE.aiQ}" oninput="STATE.aiQ=this.value;render()" placeholder="글 검색 — 제목 · 태그 · 프롬프트 이름..." />
+    <div class="list-col">
+      ${list.map(a => `<article class="card clickable" onclick="openPromptModal('${a.id}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="tag" style="color:#f472b6;">${a.cat}</span><span style="font-size:0.75rem;color:var(--muted);">${a.date}</span></div>
+        <h3 style="font-size:1.05rem;font-weight:800;">${a.title}</h3>
+        <p style="font-size:0.84rem;color:var(--muted);margin-top:4px;">${a.sub}</p>
+        <div class="tags">${a.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+        <div style="margin-top:12px;font-size:0.76rem;color:var(--amber);font-weight:700;">${a.meta} · 클릭해서 프롬프트 복사 →</div>
+      </article>`).join('')}
+    </div>`;
+}
+
+/* ================= 6. 모달 ================= */
+function openModal(html) { document.getElementById('modal-body').innerHTML = html; document.getElementById('modal-bg').classList.add('open'); }
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+
+function openPromptModal(id) {
+  const a = AI_PLAYBOOKS.find(x => x.id === id);
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:1.05rem;">${a.title}</b><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <p style="font-size:0.82rem;color:var(--muted);margin-top:4px;">${a.sub}</p>
+    <pre class="prompt-code" id="modal-prompt-txt">${a.prompt}</pre>
+    <button class="btn-sm btn-pink" style="width:100%;justify-content:center;padding:11px;" onclick="copyText(document.getElementById('modal-prompt-txt').textContent,'프롬프트 복사!')">📋 프롬프트 전체 복사</button>
+  `);
+}
+
+function openSearchModal() {
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><b>허브 통합 검색</b><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <input class="search-input" id="global-q" placeholder="아이콘, 프리셋, 금지어, 프롬프트 검색..." oninput="runGlobalSearch(this.value)" autofocus />
+    <div id="global-res" style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto;"></div>
+  `);
+}
+function runGlobalSearch(q) {
+  const el = document.getElementById('global-res');
+  if (!q.trim()) { el.innerHTML = ''; return; }
+  const lq = q.toLowerCase();
+  const hits = [
+    ...ICONS_DATA.map((ic, idx) => ({ ...ic, idx })).filter(ic => `${ic.name} ${ic.key} ${ic.tags}`.toLowerCase().includes(lq)).map(ic => ({ t: `🎛️ [아이콘] ${ic.name}`, sub: ic.tags, act: `closeModal();go('assets');openIconModal(${ic.idx})` })),
+    ...PRESETS_DATA.filter(p => `${p.title} ${p.spec}`.toLowerCase().includes(lq)).map(p => ({ t: p.title, sub: p.spec, act: `closeModal();STATE.assetTab='presets';go('assets')` })),
+    ...GLOSSARY_DATA.filter(g => `${g.term} ${g.ng} ${g.ok}`.toLowerCase().includes(lq)).map(g => ({ t: g.term, sub: g.ok, act: `closeModal();go('glossary')` })),
+    ...AI_PLAYBOOKS.filter(a => `${a.title} ${a.prompt}`.toLowerCase().includes(lq)).map(a => ({ t: a.title, sub: a.sub, act: `closeModal();go('ai')` }))
+  ];
+  el.innerHTML = hits.length
+    ? hits.map(h => `<div class="card clickable" style="padding:12px;" onclick="${h.act}"><b>${h.t}</b><div style="font-size:0.78rem;color:var(--muted);">${h.sub}</div></div>`).join('')
+    : '<div style="font-size:0.84rem;color:var(--muted);padding:12px;">검색 결과가 없습니다.</div>';
+}
+
+function openAlertModal() {
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><b>🔔 자동 업데이트 리포트 현황</b><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div class="list-col">
+      <div class="card" style="padding:14px;"><b style="color:#f472b6;">매주 월요일 08:30 · 부정 리뷰 모니터링</b><p style="font-size:0.8rem;color:var(--muted);margin-top:4px;">안양샘병원 주간 부정 리뷰 요약 → Google Sheets 적재 → 레퍼런스 탭 노출</p></div>
+      <div class="card" style="padding:14px;"><b style="color:#5eead4;">매주 수요일 08:30 · Premiere Pro · AI 인사이트</b><p style="font-size:0.8rem;color:var(--muted);margin-top:4px;">Premiere Pro 팁·AI 영상 트렌드·의료광고 심의 공지 자동 수집 → 레퍼런스 탭 노출</p></div>
+    </div>
+  `);
+}
+</script>
+</body>
+</html>
