@@ -293,7 +293,7 @@
       <span style="background:#2EA1A2;"></span>
       <span style="background:#00A8E8;"></span>
     </div>
-    <h1>샘병원 홍보팀 실무 허브 v3.0</h1>
+    <h1>샘병원 홍보팀 실무 허브 v1.0</h1>
     <p>안양샘 · 지샘 · 더샘병원 내부 전용</p>
     <input type="password" id="pin-input" maxlength="8" placeholder="••••" autocomplete="off" />
     <button onclick="unlock()">입장하기</button>
@@ -342,12 +342,11 @@
  *    - status 컬럼이 'LIVE' 또는 빈칸인 행만 자동 노출 (DRAFT/ARCHIVE 숨김)
  * ===================================================================== */
 const AUTO_FEEDS = {
-  scheduleCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=0&single=true&output=csv',   // 탭: 01_Schedule
-  reviewsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=2007388219&single=true&output=csv',    // 탭: 02_Review_Alert
-  insightsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=532222646&single=true&output=csv',   // 탭: 03_AI_News
-  glossaryCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=356044950&single=true&output=csv'    // 탭: 04_Compliance_Log
+  scheduleCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=0&single=true&output=csv',   // 01_Schedule
+  reviewsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=2007388219&single=true&output=csv', // 02_Review_Alert
+  insightsCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=532222646&single=true&output=csv', // 03_AI_News
+  glossaryCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwGPwxryaj__jt4nbokM98O_nPqteRknyg0-S4WdZEBAtI2JBDmD0L6HS7Su8LkgdHnlK0WZDdPu__/pub?gid=356044950&single=true&output=csv'  // 04_Compliance_Log
 };
-
 
 const FEED_STATUS = {
   schedule: 'sample', reviews: 'sample', insights: 'sample', glossary: 'sample', lastSync: null
