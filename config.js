@@ -1,25 +1,22 @@
 /* =====================================================================
  * SAM-PR-HUB v1.0 — 설정 및 데이터 파일 (config.js)
- * 유지보수 시 index.html을 건드리지 않고 이 파일만 수정하세요.
  * ===================================================================== */
-
 window.HUB_CONFIG = {
   APP_VERSION: 'v1.0',
   MANUAL_VERSION: 'v1.0',
-  PIN_ENABLED: true,          // 첫 페이지 접속 암호 사용 여부 (Cloudflare Access 병행 권장)
-  PIN_CODE: '9735',           // 접속 암호
-  OPENING_DATE: '2027-11-16', // 더샘병원 개원 목표일 (YYYY-MM-DD)
+  PIN_ENABLED: true,
+  PIN_CODE: '9735',
+  OPENING_DATE: '2027-11-16',
   CSV_URLS: {
-    schedule: '',             // 01_Schedule 웹 게시 CSV URL
-    review: '',               // 02_Review_Alert 웹 게시 CSV URL
-    ai: '',                   // 03_AI_News 웹 게시 CSV URL
-    compliance: '',           // 04_Compliance_Log 웹 게시 CSV URL
-    agency: '',               // 05_Agency_Gate 웹 게시 CSV URL (선택)
-    gear: ''                  // 06_Gear_Log 웹 게시 CSV URL (선택)
+    schedule: '',
+    review: '',
+    ai: '',
+    compliance: '',
+    agency: '',
+    gear: ''
   }
 };
 
-// 초기 샘플 데이터 (시트 연동 전 화면 확인용)
 window.HUB_SAMPLE_SHEETS = {
   schedule: [
     { date:'2027-01-08 (금)', title:'닥터샘톡톡 LIVE 방송', series:'LIVE', owner:'홍보팀', status:'LIVE' },
@@ -29,10 +26,10 @@ window.HUB_SAMPLE_SHEETS = {
     { date:'매주 금 08:30', title:'의료법 · AI · 저작권 규제 브리핑', series:'자동 리포트', owner:'Make/Sheets', status:'LIVE' }
   ],
   review: [
-    { date:'2026-11-27', title:'안양샘병원 주간 평판 모니터링 정상', summary:'수집된 언론 보도 점검 결과 민원·의료 안전·서비스 불만 등 특이 부정 이슈는 없으며 모니터링 상태는 정상입니다. 지역 소방서 협력, 나눔 활동 등 긍정 소식이 보도되었습니다.', action_point:'긍정 보도 아카이빙 및 내부 공유|지역사회 협력·사회공헌 홍보 지속|대기·친절도 관련 온라인 리뷰 상시 점검', tags:'#안양샘병원 #평판모니터링 #특이이슈없음', status:'DRAFT' }
+    { date:'2026-11-27', title:'안양샘병원 주간 평판 모니터링 정상', summary:'수집된 언론 보도 점검 결과 민원·의료 안전·서비스 불만 등 특이 부정 이슈는 없으며 모니터링 상태는 정상입니다.', action_point:'긍정 보도 아카이빙 및 내부 공유|대기·친절도 관련 온라인 리뷰 상시 점검', tags:'#안양샘병원 #평판모니터링', status:'DRAFT' }
   ],
   ai: [
-    { date:'2026-11-12', title:'프리미어 AI 생성형 미디어·외부 모델 연동', summary:'프리미어 프로 26.5에서 입으로 낸 소리로 효과음을 구현하는 AI 생성형 미디어 도구가 소개되었으며 파이어플라이 보드 연동으로 외부 모델이 지원됩니다.', action_point:'Premiere Pro 26.5 효과음 효율화 테스트 적용|외부 모델 생성 결과물 저작권·라이선스 사전 확인|AI 음향·영상 소스의 의료광고 심의 기준 점검', tags:'#PremierePro #AI영상 #생성형미디어', status:'DRAFT' }
+    { date:'2026-11-12', title:'프리미어 AI 생성형 미디어·외부 모델 연동', summary:'프리미어 프로 26.5에서 입으로 낸 소리로 효과음을 구현하는 AI 생성형 미디어 도구가 소개되었습니다.', action_point:'Premiere Pro 26.5 효과음 효율화 테스트|AI 생성물 저작권·심의 기준 점검', tags:'#PremierePro #AI영상', status:'DRAFT' }
   ],
   extraCompliance: []
 };
@@ -418,7 +415,6 @@ const ICONS = [
     <circle cx="29" cy="44" r="3.5" fill="#FB7185"/><rect x="36" y="42" width="17" height="4" rx="2" fill="#CBD5E1"/>
     <circle cx="29" cy="55" r="3.5" fill="#FBBF24"/><rect x="36" y="53" width="14" height="4" rx="2" fill="#CBD5E1"/>` }
 ];
-
 const FONTS = [
   // Video workhorse 15
   { name:'Pretendard', ko:'프리텐다드', family:"'Pretendard Variable','Pretendard',sans-serif", weight:700, cat:'video', role:'자막·UI·카드뉴스 표준 1순위', license:'OFL (상업·영상 무료)' },
@@ -443,7 +439,6 @@ const FONTS = [
   { name:'Gugi', ko:'구기', family:"'Gugi',sans-serif", weight:400, cat:'unique', role:'각진 AI·테크·건강강좌 미래지향 포인트', license:'OFL (Google Fonts)' },
   { name:'Jua', ko:'배달의민족 주아체', family:"'Jua',sans-serif", weight:400, cat:'unique', role:'둥글고 발랄한 릴스·워크토크 포인트', license:'OFL (Google Fonts)' }
 ];
-
 const BASE_COMPLIANCE = [
   { term:'환자 치료경험담 · 후기', en:'Patient Testimonial', cat:'의료법·심의', level:'위험', ng:'"수술 후 거뜬히 완치됐어요!" 환자 자필 후기, 대행사 체험단 포스팅', ok:'객관적 질환 설명·치료 과정·주의사항 중심 정보 콘텐츠로 전환', law:'의료법 제56조 / 판례 2023가단224765', tip:'대가성 무관 형사처벌 대상. 실제 사례: 리뷰업체 체험단 업무정지 15일 갈음 과징금 9,190만 5천 원.' },
   { term:'극상급 · 보장성 · 완치 표현', en:'Superlative Claims', cat:'의료법·심의', level:'위험', ng:'"최초", "전국 최고", "100% 완치", "부작용 없음/제로", "무조건 낫는다"', ok:'"개인에 따라 경과가 다를 수 있습니다", "최선을 다해 케어합니다"', law:'의료법 제56조 제2항', tip:'본문·자막뿐 아니라 유튜브 썸네일·카드뉴스 큰 글씨·해시태그까지 동일하게 차단.' },
@@ -478,7 +473,6 @@ const BASE_COMPLIANCE = [
   { term:'원본 백업 · 장비 점검 · 네이밍 룰', en:'NAS & Gear SOP', cat:'채널·실무점검', level:'관리', ng:'PC 단일 저장으로 원본 유실, 촬영 전 오디오/렌즈 상태 미점검', ok:'[프로젝트_진료과_날짜_V1] NAS 이중 백업 · 센서/렌즈 월 1회 정기 점검', law:'매뉴얼 v1.0 8장', tip:'촬영 현장 투입 전 DJI Mic Mini 수음 레벨과 A7M4 배터리·메모리(128GB) 체크.' },
   { term:'증빙 자료 3년 아카이빙 원칙', en:'3-Year Retention', cat:'채널·실무점검', level:'관리', ng:'심의필증·동의서·음원 인증서·AI 프롬프트 로그가 개인 PC에 흩어짐', ok:'공유 폴더·NAS에 프로젝트별로 3년 보관 (만료·분쟁 시 즉시 소명 가능)', law:'매뉴얼 v1.0 통합 기준', tip:'초상권 동의서·라이선스 PDF·심의필증·AI 생성 로그 4종 세트 묶음 보관.' }
 ];
-
 const CHECKLIST_ITEMS = [
   '치료경험담·환자 후기·체험단 형태 요소가 없다',
   '최초·최고·100% 완치·부작용 없음 등 극상급·보장성 표현이 없다',
@@ -493,14 +487,12 @@ const CHECKLIST_ITEMS = [
   '음원·폰트·스톡 소스가 상업·병원 광고 허용 라이선스이며 증빙을 보관했다',
   '홍보팀장 최종 승인(Sign-off) 및 NAS [프로젝트_진료과_날짜_V1] 백업을 마쳤다'
 ];
-
 const DOCX_FILES = [
   { key:'consent', code:'SAM-PR-FORM-01', title:'초상권 및 개인정보 동의서', file:'샘병원_홍보팀_초상권_및_개인정보_동의서_v1.0.docx', desc:'환자·보호자·임직원 사전 자필 서명용 (필수 4요소·미성년자란 포함)' },
   { key:'request', code:'SAM-PR-FORM-02', title:'제작 요청서 · 심의 체크리스트', file:'샘병원_홍보팀_제작요청서_및_심의체크리스트_v1.0.docx', desc:'그룹웨어 협조문 첨부용 (리드타임·수정규정·12항목 1차 심의표)' },
   { key:'cs', code:'SAM-PR-FORM-03', title:'CS 대응 · 안내 템플릿집', file:'샘병원_홍보팀_CS대응_및_실무안내_템플릿집_v1.0.docx', desc:'리뷰 답글 5종·LIVE 30분 전 리마인드·타 부서 회신·채증 기록표' },
   { key:'ai', code:'SAM-PR-FORM-04', title:'AI · 저작권 라이선스 관리대장', file:'샘병원_홍보팀_AI활용_및_저작권_라이선스_관리대장_v1.0.docx', desc:'AI 프롬프트 로그 3년 보관·음원/폰트/스톡 증빙·외주 검수표' }
 ];
-
 const TEXT_TEMPLATES = [
   { cat:'포털 리뷰', title:'경미 불만 (대기·주차·접수 안내)', text:'안녕하세요, 안양샘병원입니다. 방문 시 대기시간(주차·접수 안내)으로 불편을 드려 죄송합니다. 말씀해 주신 내용은 관련 부서에 전달하여 현장 안내와 대기 동선을 재점검하겠습니다. 추가 확인이 필요하신 경우 병원 대표번호로 연락 주시면 고객지원(CS) 부서에서 성실히 안내드리겠습니다.' },
   { cat:'포털 리뷰', title:'중대 이슈 (진료·오진 의혹 1차 답변)', text:'안녕하세요, 안양샘병원입니다. 소중한 의견을 남겨 주셔서 감사합니다. 말씀하신 진료 관련 사항은 개인정보 보호 및 정확한 사실 확인이 필요한 사안으로, 공개 댓글을 통해 세부 내용을 안내드리기 어렵습니다. 번거로우시겠지만 병원 대표번호를 통해 고객지원실로 연락 주시면 확인 후 성실히 안내드리겠습니다.' },
@@ -509,7 +501,6 @@ const TEXT_TEMPLATES = [
   { cat:'타 부서 회신', title:'구두·메신저 요청 반려 및 공식 접수 안내', text:'안녕하세요, 홍보팀입니다. 제작 요청이 누락 없이 대기열에 반영되도록 사내 그룹웨어 공식 협조문(홍보·촬영 요청서 첨부)으로 접수 부탁드립니다. 접수 확인 후 리드타임(D-14 영상 / D-7 디자인·행사 / D-3 단순 수정) 기준으로 일정 회신드리겠습니다.' },
   { cat:'타 부서 회신', title:'무상 수정 2회 초과 안내', text:'안녕하세요, 홍보팀입니다. 내부 제작 표준 기준에 따라 시안 확정 후 무상 수정은 최대 2회까지 지원됩니다. 추가 수정 또는 최초 기획 방향 변경이 필요한 경우 전체 제작 일정이 재조정될 수 있으니 최종 확정안으로 정리하여 그룹웨어로 회신 부탁드립니다.' }
 ];
-
 const SWATCHES = [
   { name:'Sam Deep Teal', hex:'#0F4C5C' },
   { name:'Sam Teal Mid', hex:'#1B6B7E' },
@@ -524,7 +515,6 @@ const SWATCHES = [
   { name:'Muted Slate', hex:'#64748B' },
   { name:'Clean Canvas', hex:'#F1F5F9' }
 ];
-
 const DESIGN_SPECS = [
   { cat:'영상·SNS', name:'유튜브 쇼츠 · 인스타 릴스', size:'1080 × 1920 px', mode:'9:16 · RGB · 30/60fps', tip:'상단 250px·하단 400px·우측 140px UI 버튼 가림 주의. 중앙 1080×1270 핵심 배치.', copy:'1080x1920px (9:16, 쇼츠/릴스)' },
   { cat:'영상·SNS', name:'유튜브 썸네일', size:'1280 × 720 px', mode:'16:9 · RGB · 2MB 이하', tip:'우측 하단 재생시간 배지(약 180×68px) 비움. 굵은 타이틀 2줄 이내 권장.', copy:'1280x720px (16:9, 유튜브 썸네일)' },
@@ -542,7 +532,6 @@ const DESIGN_SPECS = [
   { cat:'원내·인쇄', name:'실내용 X배너 · 표준 명함', size:'600 × 1800 / 90 × 50 mm', mode:'CMYK · 150 / 300dpi', tip:'X배너 상하 100mm 아일렛(타공) 여백 필수. 명함 사방 도련 2mm(94×54mm).', copy:'X배너 600x1800mm (CMYK 150dpi)' },
   { cat:'옥외·교통', name:'옥외 현수막 · 버스/택시 광고', size:'5000 × 900 mm 등(매체별)', mode:'CMYK · 100~150dpi', tip:'사방 50mm 이상 여백. 불특정 다수 노출로 예외 없이 사전심의필 번호 표기 필수.', copy:'현수막 5000x900mm 기준 (매체 도면 수령·사전심의 필수)' }
 ];
-
 const SZ_PROFILES = {
   shorts:   { title:'유튜브 쇼츠 · 인스타 릴스', ratio:'9:16 · 1080×1920 px · RGB', w:1080, h:1920,
               zones:[{x:0,y:0,w:1080,h:250,lbl:'상단 상태·제목 UI'},{x:0,y:1520,w:1080,h:400,lbl:'하단 캡션·채널·제목 UI'},{x:940,y:860,w:140,h:660,lbl:'우측 버튼'}],
@@ -573,7 +562,6 @@ const SZ_PROFILES = {
               safe:{x:60,y:60,w:960,h:1395},
               tips:'• 바깥 붉은 테두리는 <b>재단 여백(도련 3mm)</b>으로 잘려 나가는 구간입니다.<br>• 배경색·사진은 도련 끝까지 채우고, 글자는 안쪽 녹색 선(<b>12mm 내측</b>) 안에 두세요.' }
 };
-
 const DEFAULT_MIRI = [
   { name:'닥터샘톡톡 LIVE 썸네일', size:'1280×720 px', font:'Paperlogy + Gmarket Sans', url:'', note:'우측 하단 재생시간 배지 영역 비움, 인물 강조' },
   { name:'물어보샘 쇼츠 상하단 프레임', size:'1080×1920 px', font:'Black Han Sans + Pretendard', url:'', note:'중앙 영상영역 비움, 상단 250px/하단 400px UI 회피' },
@@ -582,19 +570,24 @@ const DEFAULT_MIRI = [
   { name:'원내 행사 A4 포스터', size:'210×297 mm (+3mm)', font:'S-Core Dream + Pretendard', url:'', note:'CMYK 출력 전 서체 윤곽선·심의번호 확인' },
   { name:'진료·휴진 안내 사이니지', size:'1920×1080 px', font:'Pretendard Bold', url:'', note:'대기실 모니터 원거리 가독성 32pt 이상' }
 ];
-
 const DEFAULT_AGENCY = [
   { name:'[예시] 더샘병원 개원 티저 영상', hosp:'더샘병원', vendor:'외부 영상대행사', media:'유튜브 롱폼·쇼츠', due:'2027-07-15', g1:true, g2:false, g3:false, g4:false, note:'가상 의사 연출 금지 · AI B-roll 고지 필수' },
   { name:'[예시] 안양샘병원 버스 외부광고', hosp:'안양샘병원', vendor:'옥외 광고대행사', media:'시내버스 외부', due:'2027-02-20', g1:true, g2:true, g3:false, g4:false, note:'사전심의필 번호 표기·PDF 검수 대기' },
   { name:'[예시] 지샘병원 건강강좌 리플렛·X배너', hosp:'지샘병원', vendor:'인쇄/디자인 외주사', media:'인쇄·X배너', due:'2027-03-10', g1:true, g2:false, g3:false, g4:false, note:'CMYK 300dpi · 아일렛 100mm 여백 확인' },
   { name:'[예시] 심리스미디어웍스 온라인 전환 검토', hosp:'더샘병원', vendor:'심리스미디어웍스', media:'온라인·채널 통합', due:'2027-04-30', g1:false, g2:false, g3:false, g4:false, note:'계약 시 저작재산권 양도·RAW 인도 조항 확인' }
 ];
-
 const DEFAULT_SEALS = [
   { no:'예시) 제 2024-0001 호', hosp:'안양샘병원', title:'[예시] 안양샘병원 시내버스 외부 광고', date:'2024-05-01' },
   { no:'예시) 제 2025-0042 호', hosp:'지샘병원', title:'[예시] 지샘병원 택시 표시 광고', date:'2025-11-10' }
 ];
-
+const DEFAULT_TEAM_MEMBERS = [
+  { role:'팀장', name:'정준석', empNo:'A20160001', ext:'9732', birthday:'68.0510', status:'재직' },
+  { role:'과장', name:'최정민', empNo:'A20100035', ext:'3767', birthday:'78.1209', status:'재직' },
+  { role:'계장', name:'안은영', empNo:'A20170053', ext:'9733', birthday:'85.1115', status:'재직' },
+  { role:'계장', name:'남희정', empNo:'A20220052', ext:'3764', birthday:'85.0531', status:'재직' },
+  { role:'계장', name:'이정엽', empNo:'A20230030', ext:'9735', birthday:'93.0413', status:'재직' },
+  { role:'사원', name:'김예훤', empNo:'A20250027', ext:'9734', birthday:'97.1130', status:'재직' }
+];
 const DEFAULT_GEAR = [
   { id:'a7m4_a', name:'Sony A7M4 (메인 A캠)', cat:'바디·캠코더', presets:['profile','live'],
     spec:'사진: 1/160s·f/5~5.6·ISO 200~250·4300K·PP2 / 영상: 4200K·60fps·PP11',
@@ -635,17 +628,7 @@ const DEFAULT_GEAR = [
 ];
 
 window.HUB_DATA = {
-  ICONS,
-  FONTS,
-  BASE_COMPLIANCE,
-  CHECKLIST_ITEMS,
-  DOCX_FILES,
-  TEXT_TEMPLATES,
-  SWATCHES,
-  DESIGN_SPECS,
-  SZ_PROFILES,
-  DEFAULT_MIRI,
-  DEFAULT_AGENCY,
-  DEFAULT_SEALS,
-  DEFAULT_GEAR
+  ICONS, FONTS, BASE_COMPLIANCE, CHECKLIST_ITEMS, DOCX_FILES, TEXT_TEMPLATES,
+  SWATCHES, DESIGN_SPECS, SZ_PROFILES, DEFAULT_MIRI, DEFAULT_AGENCY,
+  DEFAULT_SEALS, DEFAULT_TEAM_MEMBERS, DEFAULT_GEAR
 };
